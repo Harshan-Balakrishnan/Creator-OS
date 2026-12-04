@@ -1,5 +1,5 @@
 from typing import Literal
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/v1/content", tags=["content"])
 
 
 class CreateBriefRequest(BaseModel):
-    workspace_id: str
+    workspace_id: UUID
     objective: str = Field(min_length=3, max_length=500)
     topic: str = Field(min_length=3, max_length=2000)
     content_format: Literal["text_post", "image_post", "carousel", "video", "reel", "story", "article", "other"] = "text_post"
