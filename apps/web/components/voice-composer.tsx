@@ -27,16 +27,11 @@ export function VoiceComposer({
   placeholder = "Tell Creator OS what you would like to create...",
 }: VoiceComposerProps) {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const [supported, setSupported] = useState(false);
   const [consent, setConsent] = useState(false);
   const [listening, setListening] = useState(false);
   const [message, setMessage] = useState("");
 
-  useEffect(() => {
-    const speechWindow = window as SpeechWindow;
-    setSupported(Boolean(speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition));
-    return () => recognitionRef.current?.abort();
-  }, []);
+  useEffect(() => () => recognitionRef.current?.abort(), []);
 
   function startListening() {
     const speechWindow = window as SpeechWindow;
@@ -161,7 +156,6 @@ export function VoiceComposer({
             className={listening ? "mic-button mic-button--active" : "mic-button"}
             type="button"
             onClick={listening ? stopListening : startListening}
-            disabled={!supported && !listening}
             aria-pressed={listening}
           >
             {listening ? <MicOff size={18} /> : <Mic size={18} />}
