@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
-from app.auth import AuthenticatedUser, require_authenticated_csrf, get_current_user
+from app.auth import AuthenticatedUser, get_current_user, require_authenticated_csrf
 from app.db import engine, set_user_context
 
 router = APIRouter(prefix="/api/v1/workspaces", tags=["workspaces"])
@@ -56,7 +56,7 @@ async def create_workspace(
 
     try:
         ZoneInfo(payload.timezone)
-    except ZoneInfoNotFoundError as exc:
+    except (ZoneInfoNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=422, detail="Choose a valid time zone.") from exc
 
     workspace_type = {
