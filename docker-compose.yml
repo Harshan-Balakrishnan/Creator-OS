@@ -1,0 +1,92 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-creator_os}
+      POSTGRES_USER: ${POSTGRES_USER:-creator_os_owner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-creator_os_owner_dev_only}
+      CREATOR_OS_APP_PASSWORD: ${CREATOR_OS_APP_PASSWORD:-creator_os_app_dev_only}
+    ports:
+      - "5432:5432"
+    volumes:
+      - creator_os_postgres:/var/lib/postgresql/data
+      - ./database/init/01-roles.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  migrate:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["python", "-m", "app.migrate"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://creator_os_owner:${POSTGRES_PASSWORD:-creator_os_owner_dev_only}@db:5432/${POSTGRES_DB:-creator_os}
+      MIGRATIONS_DIR: /database/migrations
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql+psycopg://creator_os_app:${CREATOR_OS_APP_PASSWORD:-creator_os_app_dev_only}@db:5432/${POSTGRES_DB:-creator_os}
+      REDIS_URL: redis://redis:6379/0
+      FRONTEND_ORIGINS: http://localhost:3000
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      MIGRATIONS_DIR: /database/migrations
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--loglevel=INFO"]
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql+psycopg://creator_os_app:${CREATOR_OS_APP_PASSWORD:-creator_os_app_dev_only}@db:5432/${POSTGRES_DB:-creator_os}
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: http://localhost:8000/api/v1
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  creator_os_postgres:
