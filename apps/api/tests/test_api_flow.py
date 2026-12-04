@@ -22,14 +22,22 @@ def test_register_workspace_create_brief_and_logout() -> None:
         assert csrf_response.status_code == 200
         csrf_token = csrf_response.json()["csrf_token"]
 
+        registration_payload = {
+            "email": email,
+            "display_name": "Test Creator",
+            "password": password,
+        }
+        rejected_csrf = client.post(
+            "/api/v1/auth/register",
+            headers={"X-CSRF-Token": "not-the-csrf-token"},
+            json=registration_payload,
+        )
+        assert rejected_csrf.status_code == 403
+
         register_response = client.post(
             "/api/v1/auth/register",
             headers={"X-CSRF-Token": csrf_token},
-            json={
-                "email": email,
-                "display_name": "Test Creator",
-                "password": password,
-            },
+            json=registration_payload,
         )
         assert register_response.status_code == 201, register_response.text
         assert register_response.json()["user"]["email"] == email
@@ -75,4 +83,20 @@ def test_register_workspace_create_brief_and_logout() -> None:
         )
         assert logout_response.status_code == 200
         assert logout_response.json()["success"] is True
+        assert client.get("/api/v1/auth/me").status_code == 401
+
+        login_csrf = client.get("/api/v1/auth/csrf").json()["csrf_token"]
+        login_response = client.post(
+            "/api/v1/auth/login",
+            headers={"X-CSRF-Token": login_csrf},
+            json={"email": email, "password": password},
+        )
+        assert login_response.status_code == 200, login_response.text
+        assert client.get("/api/v1/auth/me").status_code == 200
+
+        second_logout = client.post(
+            "/api/v1/auth/logout",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+        )
+        assert second_logout.status_code == 200
         assert client.get("/api/v1/auth/me").status_code == 401
