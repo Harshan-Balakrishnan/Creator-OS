@@ -1,11 +1,13 @@
 import hashlib
+import os
 from pathlib import Path
 
 import psycopg
 
 from app.config import get_settings
 
-MIGRATIONS_DIR = Path(__file__).resolve().parents[3] / "database" / "migrations"
+DEFAULT_MIGRATIONS_DIR = Path(__file__).resolve().parents[3] / "database" / "migrations"
+MIGRATIONS_DIR = Path(os.getenv("MIGRATIONS_DIR", str(DEFAULT_MIGRATIONS_DIR)))
 
 
 def run_migrations() -> None:
@@ -34,13 +36,13 @@ def run_migrations() -> None:
                     )
                 continue
 
-            print(f"Applying {path.name}")
+            print(f"Applying {path.name}", flush=True)
             connection.execute(sql, prepare=False)
             connection.execute(
                 "INSERT INTO public.schema_migrations(version, checksum) VALUES (%s, %s)",
                 (path.name, checksum),
             )
-    print("Database migrations are up to date.")
+    print("Database migrations are up to date.", flush=True)
 
 
 if __name__ == "__main__":
