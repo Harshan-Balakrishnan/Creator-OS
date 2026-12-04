@@ -12,8 +12,6 @@ COPY apps/api/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY apps/api/app ./app
-COPY apps/api/tests ./tests
-COPY apps/api/pyproject.toml ./pyproject.toml
 COPY database/migrations /database/migrations
 
 ENV MIGRATIONS_DIR=/database/migrations
