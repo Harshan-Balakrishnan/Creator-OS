@@ -17,7 +17,7 @@ async def enforce_rate_limit(
         )
 
     client_host = request.client.host if request.client else "unknown"
-    identity = hashlib.sha256(f"{scope}:{client_host}".encode("utf-8")).hexdigest()
+    identity = hashlib.sha256(f"{scope}:{client_host}".encode()).hexdigest()
     key = f"creator-os:rate:{identity}"
 
     try:
