@@ -38,10 +38,11 @@ Migrations are ordered and intended for a fresh PostgreSQL database:
 
 1. Identity, organisations, workspaces and memberships.
 2. Workspace access helpers and row-level security.
-3. Brand profiles, audience profiles and consent-controlled memory.
-4. Voice sessions and consent-controlled transcripts.
-5. Content briefs, versions, assets and quality assessments.
-6. Social accounts, encrypted credentials, approvals, scheduling, publishing attempts and audit events.
+3. Brand and audience profiles.
+4. Content briefs, items and append-only versions.
+5. Asset metadata, version attachments and quality assessments.
+6. Social accounts, encrypted credential storage, OAuth state, approvals, schedules, attempts and audit events.
+7. RLS hardening: non-recursive membership visibility, approver-only approval creation and credential ciphertext isolation.
 
 See `database/migrations/` and `docs/architecture/publishing.md`.
 
