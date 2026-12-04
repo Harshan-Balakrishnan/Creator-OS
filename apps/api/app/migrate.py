@@ -6,6 +6,7 @@ import psycopg
 
 from app.config import get_settings
 
+
 def _resolve_migrations_dir() -> Path:
     configured = os.getenv("MIGRATIONS_DIR")
     if configured:
