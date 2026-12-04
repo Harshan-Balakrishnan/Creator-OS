@@ -14,7 +14,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def test_register_workspace_create_brief_and_logout() -> None:
-    email = f"creator-{uuid4().hex}@example.test"
+    email = f"creator-{uuid4().hex}@example.com"
     password = "Test-strong-password-2026!"
 
     with TestClient(app, base_url="http://localhost:8000") as client:
@@ -31,7 +31,7 @@ def test_register_workspace_create_brief_and_logout() -> None:
                 "password": password,
             },
         )
-        assert register_response.status_code == 201
+        assert register_response.status_code == 201, register_response.text
         assert register_response.json()["user"]["email"] == email
 
         me_response = client.get("/api/v1/auth/me")
