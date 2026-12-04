@@ -131,6 +131,31 @@ BEGIN
 END;
 $$;
 
+-- Track the workspace creator so the first owner membership can be safely
+-- bootstrapped before the new workspace is visible through member-only RLS.
+ALTER TABLE app.workspaces ADD COLUMN created_by UUID REFERENCES app.users(id);
+UPDATE app.workspaces AS w
+SET created_by = o.created_by
+FROM app.organisations AS o
+WHERE o.id = w.organisation_id;
+ALTER TABLE app.workspaces ALTER COLUMN created_by SET NOT NULL;
+
+-- The table remains RLS-enabled for the non-owner API role. The migration
+-- owner can see rows inside this narrow SECURITY DEFINER predicate.
+ALTER TABLE app.workspaces NO FORCE ROW LEVEL SECURITY;
+CREATE OR REPLACE FUNCTION app.is_workspace_creator(target_workspace UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, app
+AS $
+  SELECT EXISTS (
+    SELECT 1 FROM app.workspaces AS w
+    WHERE w.id = target_workspace AND w.created_by = app.current_user_id()
+  )
+$;
+
 -- Workspace ownership and organisation access policies.
 CREATE OR REPLACE FUNCTION app.can_manage_workspace(target_workspace UUID)
 RETURNS BOOLEAN
@@ -170,7 +195,8 @@ CREATE POLICY workspaces_member_select ON app.workspaces
   FOR SELECT USING (app.can_access_workspace(id));
 CREATE POLICY workspaces_insert ON app.workspaces
   FOR INSERT WITH CHECK (
-    EXISTS (
+    created_by = app.current_user_id()
+    AND (EXISTS (
       SELECT 1 FROM app.organisations AS o
       WHERE o.id = organisation_id AND o.created_by = app.current_user_id()
     )
@@ -182,7 +208,7 @@ CREATE POLICY workspaces_insert ON app.workspaces
         AND m.user_id = app.current_user_id()
         AND m.status = 'active'
         AND m.role IN ('owner', 'admin')
-    )
+    ))
   );
 CREATE POLICY workspaces_update ON app.workspaces
   FOR UPDATE USING (app.can_manage_workspace(id))
@@ -193,12 +219,7 @@ CREATE POLICY memberships_insert ON app.workspace_memberships
     (
       user_id = app.current_user_id()
       AND role = 'owner'
-      AND EXISTS (
-        SELECT 1
-        FROM app.workspaces AS w
-        JOIN app.organisations AS o ON o.id = w.organisation_id
-        WHERE w.id = workspace_id AND o.created_by = app.current_user_id()
-      )
+      AND app.is_workspace_creator(workspace_id)
     )
     OR app.can_manage_workspace(workspace_id)
   );
