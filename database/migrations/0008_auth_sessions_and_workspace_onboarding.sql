@@ -149,12 +149,12 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, app
-AS $
+AS $$
   SELECT EXISTS (
     SELECT 1 FROM app.workspaces AS w
     WHERE w.id = target_workspace AND w.created_by = app.current_user_id()
   )
-$;
+$$;
 
 -- Workspace ownership and organisation access policies.
 CREATE OR REPLACE FUNCTION app.can_manage_workspace(target_workspace UUID)
