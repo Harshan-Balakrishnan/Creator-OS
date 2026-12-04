@@ -205,7 +205,7 @@ async def login(
 
     session_token = new_secret()
     csrf_token = new_secret()
-    expires_at = datetime.now(timezone.utc) + timedelta(hours=settings.session_ttl_hours)
+    expires_at = datetime.now(UTC) + timedelta(hours=settings.session_ttl_hours)
 
     async with engine.begin() as connection:
         await connection.execute(
