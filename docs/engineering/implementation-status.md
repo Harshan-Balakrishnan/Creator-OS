@@ -60,7 +60,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Real PostgreSQL tests using the restricted API role passed for two-user workspace isolation and rejection of a cross-tenant content write.
 - The end-to-end HTTP test passed registration, CSRF rejection, sign-in, workspace creation, content brief creation, logout and session invalidation (8 API/database tests passed in the integration job).
 - The first HTTP test attempt exposed a FastAPI/OpenTelemetry logger incompatibility; pinning the compatible OpenTelemetry API range resolved it.
-- A full Docker Compose build-and-smoke test is now included in CI; its latest run is pending.
+- The full Docker Compose build-and-smoke test passed: PostgreSQL initialisation and migrations completed, the API readiness endpoint responded and the Next.js Studio served its landing page.
 
 ## Not implemented yet
 
