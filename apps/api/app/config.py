@@ -1,0 +1,28 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_env: str = "development"
+    database_url: str = "postgresql+psycopg://creator_os_app:creator_os_app_dev_only@localhost:5432/creator_os"
+    migration_database_url: str = "postgresql://creator_os_owner:creator_os_owner_dev_only@localhost:5432/creator_os"
+    redis_url: str = "redis://localhost:6379/0"
+    frontend_origins: str = "http://localhost:3000"
+    session_ttl_hours: int = 168
+    cookie_secure: bool = False
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        return [origin.strip() for origin in self.frontend_origins.split(",") if origin.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.lower() == "production"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
