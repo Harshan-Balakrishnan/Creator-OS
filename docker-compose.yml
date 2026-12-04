@@ -3,8 +3,8 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-creator_os}
-      POSTGRES_USER: ${POSTGRES_USER:-creator_os_owner}
+      POSTGRES_DB: creator_os
+      POSTGRES_USER: creator_os_owner
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-creator_os_owner_dev_only}
       CREATOR_OS_APP_PASSWORD: ${CREATOR_OS_APP_PASSWORD:-creator_os_app_dev_only}
     ports:
@@ -33,7 +33,7 @@ services:
       dockerfile: apps/api/Dockerfile
     command: ["python", "-m", "app.migrate"]
     environment:
-      MIGRATION_DATABASE_URL: postgresql://creator_os_owner:${POSTGRES_PASSWORD:-creator_os_owner_dev_only}@db:5432/${POSTGRES_DB:-creator_os}
+      MIGRATION_DATABASE_URL: postgresql://creator_os_owner:${POSTGRES_PASSWORD:-creator_os_owner_dev_only}@db:5432/creator_os
       MIGRATIONS_DIR: /database/migrations
     depends_on:
       db:
