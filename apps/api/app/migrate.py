@@ -6,8 +6,20 @@ import psycopg
 
 from app.config import get_settings
 
-DEFAULT_MIGRATIONS_DIR = Path(__file__).resolve().parents[3] / "database" / "migrations"
-MIGRATIONS_DIR = Path(os.getenv("MIGRATIONS_DIR", str(DEFAULT_MIGRATIONS_DIR)))
+def _resolve_migrations_dir() -> Path:
+    configured = os.getenv("MIGRATIONS_DIR")
+    if configured:
+        return Path(configured)
+
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "database" / "migrations"
+        if candidate.is_dir():
+            return candidate
+
+    return Path("/database/migrations")
+
+
+MIGRATIONS_DIR = _resolve_migrations_dir()
 MIGRATION_LOCK_KEY = 8675309001
 
 
