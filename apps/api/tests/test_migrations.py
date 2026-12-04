@@ -5,7 +5,7 @@ MIGRATIONS_DIR = Path(__file__).resolve().parents[3] / "database" / "migrations"
 
 def test_migration_sequence_is_contiguous_and_transactional() -> None:
     files = sorted(MIGRATIONS_DIR.glob("*.sql"))
-    assert [path.name[:4] for path in files] == [f"{number:04d}" for number in range(1, 9)]
+    assert [path.name[:4] for path in files] == [f"{number:04d}" for number in range(1, 10)]
 
     for path in files:
         sql = path.read_text(encoding="utf-8").strip().upper()
@@ -19,3 +19,8 @@ def test_auth_migration_uses_hashed_sessions_and_workspace_creator() -> None:
     assert "csrf_token_hash CHAR(64)" in sql
     assert "app.is_workspace_creator" in sql
     assert "ALTER TABLE app.users ENABLE ROW LEVEL SECURITY" in sql
+
+
+def test_agency_workspace_type_is_supported() -> None:
+    sql = (MIGRATIONS_DIR / "0009_agency_workspace_type.sql").read_text(encoding="utf-8")
+    assert "'agency'" in sql
