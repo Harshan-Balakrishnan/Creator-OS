@@ -1,0 +1,40 @@
+from pathlib import Path
+
+MIGRATIONS_DIR = Path(__file__).resolve().parents[3] / "database" / "migrations"
+
+
+def test_migration_sequence_is_contiguous_and_transactional() -> None:
+    files = sorted(MIGRATIONS_DIR.glob("*.sql"))
+    assert [path.name[:4] for path in files] == [f"{number:04d}" for number in range(1, 10)]
+
+    for path in files:
+        sql = path.read_text(encoding="utf-8").strip().upper()
+        assert sql.startswith("BEGIN;"), path.name
+        assert sql.endswith("COMMIT;"), path.name
+
+
+def test_auth_migration_uses_hashed_sessions_and_workspace_creator() -> None:
+    sql = (MIGRATIONS_DIR / "0008_auth_sessions_and_workspace_onboarding.sql").read_text(encoding="utf-8")
+    assert "token_hash CHAR(64)" in sql
+    assert "csrf_token_hash CHAR(64)" in sql
+    assert "app.is_workspace_creator" in sql
+    assert "ALTER TABLE app.users ENABLE ROW LEVEL SECURITY" in sql
+
+
+def test_agency_workspace_type_is_supported() -> None:
+    sql = (MIGRATIONS_DIR / "0009_agency_workspace_type.sql").read_text(encoding="utf-8")
+    assert "'agency'" in sql
+
+
+
+def test_migration_runner_extracts_transaction_body_atomically() -> None:
+    from app.migrate import _migration_body
+
+    assert _migration_body("BEGIN; SELECT 1; COMMIT;", "test.sql") == "SELECT 1;"
+
+    try:
+        _migration_body("SELECT 1;", "broken.sql")
+    except RuntimeError as exc:
+        assert "BEGIN" in str(exc) and "COMMIT" in str(exc)
+    else:
+        raise AssertionError("Unwrapped migration files must be rejected.")

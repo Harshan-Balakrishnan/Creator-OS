@@ -1,0 +1,102 @@
+import os
+from uuid import uuid4
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+RUN_API_INTEGRATION = os.getenv("RUN_API_INTEGRATION") == "1"
+pytestmark = pytest.mark.skipif(
+    not RUN_API_INTEGRATION,
+    reason="Set RUN_API_INTEGRATION=1 with PostgreSQL and Redis services to run API flow tests.",
+)
+
+
+def test_register_workspace_create_brief_and_logout() -> None:
+    email = f"creator-{uuid4().hex}@example.com"
+    password = "Test-strong-password-2026!"
+
+    with TestClient(app, base_url="http://localhost:8000") as client:
+        csrf_response = client.get("/api/v1/auth/csrf")
+        assert csrf_response.status_code == 200
+        csrf_token = csrf_response.json()["csrf_token"]
+
+        registration_payload = {
+            "email": email,
+            "display_name": "Test Creator",
+            "password": password,
+        }
+        rejected_csrf = client.post(
+            "/api/v1/auth/register",
+            headers={"X-CSRF-Token": "not-the-csrf-token"},
+            json=registration_payload,
+        )
+        assert rejected_csrf.status_code == 403
+
+        register_response = client.post(
+            "/api/v1/auth/register",
+            headers={"X-CSRF-Token": csrf_token},
+            json=registration_payload,
+        )
+        assert register_response.status_code == 201, register_response.text
+        assert register_response.json()["user"]["email"] == email
+
+        me_response = client.get("/api/v1/auth/me")
+        assert me_response.status_code == 200
+
+        workspace_response = client.post(
+            "/api/v1/workspaces",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={
+                "name": "Test Creator Space",
+                "organisation_type": "individual",
+                "default_language": "en",
+                "timezone": "Asia/Colombo",
+            },
+        )
+        assert workspace_response.status_code == 201
+        workspace_id = workspace_response.json()["workspace"]["id"]
+
+        workspaces_response = client.get("/api/v1/workspaces")
+        assert workspaces_response.status_code == 200
+        assert len(workspaces_response.json()["workspaces"]) == 1
+
+        brief_response = client.post(
+            "/api/v1/content/briefs",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={
+                "workspace_id": workspace_id,
+                "objective": "Prepare an engaging Facebook post",
+                "topic": "A new product launch for our community",
+                "content_format": "text_post",
+                "target_platform": "facebook",
+                "language": "en",
+            },
+        )
+        assert brief_response.status_code == 201
+        assert brief_response.json()["brief"]["status"] == "draft"
+
+        logout_response = client.post(
+            "/api/v1/auth/logout",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+        )
+        assert logout_response.status_code == 200
+        assert logout_response.json()["success"] is True
+        assert client.get("/api/v1/auth/me").status_code == 401
+
+        login_csrf = client.get("/api/v1/auth/csrf").json()["csrf_token"]
+        login_response = client.post(
+            "/api/v1/auth/login",
+            headers={"X-CSRF-Token": login_csrf},
+            json={"email": email, "password": password},
+        )
+        assert login_response.status_code == 200, login_response.text
+        assert client.get("/api/v1/auth/me").status_code == 200
+
+        second_logout = client.post(
+            "/api/v1/auth/logout",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+        )
+        assert second_logout.status_code == 200
+        assert client.get("/api/v1/auth/me").status_code == 401
