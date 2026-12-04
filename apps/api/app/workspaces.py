@@ -62,7 +62,7 @@ async def create_workspace(
     workspace_type = {
         "individual": "creator",
         "business": "brand",
-        "agency": "client",
+        "agency": "agency",
     }[payload.organisation_type]
     organisation_id = uuid4()
     workspace_id = uuid4()
