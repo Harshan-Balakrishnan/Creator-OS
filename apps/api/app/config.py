@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +14,14 @@ class Settings(BaseSettings):
     frontend_origins: str = "http://localhost:3000"
     session_ttl_hours: int = 168
     cookie_secure: bool = False
+
+    @model_validator(mode="after")
+    def validate_runtime_security(self):
+        if self.session_ttl_hours < 1 or self.session_ttl_hours > 720:
+            raise ValueError("SESSION_TTL_HOURS must be between 1 and 720.")
+        if self.is_production and not self.cookie_secure:
+            raise ValueError("COOKIE_SECURE must be true in production.")
+        return self
 
     @property
     def allowed_origins(self) -> list[str]:
