@@ -24,8 +24,6 @@ jobs:
           cache: "pip"
           cache-dependency-path: apps/api/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - name: Display Ruff import correction if needed
-        run: ruff check --diff app/migrate.py || true
       - run: ruff check app tests
       - run: python -m pytest -q
 
