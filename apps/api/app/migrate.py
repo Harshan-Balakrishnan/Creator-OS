@@ -8,11 +8,24 @@ from app.config import get_settings
 
 DEFAULT_MIGRATIONS_DIR = Path(__file__).resolve().parents[3] / "database" / "migrations"
 MIGRATIONS_DIR = Path(os.getenv("MIGRATIONS_DIR", str(DEFAULT_MIGRATIONS_DIR)))
+MIGRATION_LOCK_KEY = 8675309001
+
+
+def _migration_body(sql: str, filename: str) -> str:
+    wrapped = sql.strip()
+    if not wrapped.upper().startswith("BEGIN;") or not wrapped.upper().endswith("COMMIT;"):
+        raise RuntimeError(f"Migration {filename} must be wrapped in BEGIN; and COMMIT;.")
+    body = wrapped[len("BEGIN;") : -len("COMMIT;")].strip()
+    if not body:
+        raise RuntimeError(f"Migration {filename} is empty.")
+    return body
 
 
 def run_migrations() -> None:
     settings = get_settings()
-    with psycopg.connect(settings.migration_database_url, autocommit=True) as connection:
+    with psycopg.connect(settings.migration_database_url) as connection:
+        # Session-level lock prevents two deploy processes applying the same migration.
+        connection.execute("SELECT pg_advisory_lock(%s)", (MIGRATION_LOCK_KEY,))
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS public.schema_migrations (
@@ -22,13 +35,18 @@ def run_migrations() -> None:
             )
             """
         )
+        connection.commit()
+
         for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
             sql = path.read_text(encoding="utf-8")
+            body = _migration_body(sql, path.name)
             checksum = hashlib.sha256(sql.encode("utf-8")).hexdigest()
             existing = connection.execute(
                 "SELECT checksum FROM public.schema_migrations WHERE version = %s",
                 (path.name,),
             ).fetchone()
+            connection.commit()
+
             if existing:
                 if existing[0].strip() != checksum:
                     raise RuntimeError(
@@ -37,11 +55,14 @@ def run_migrations() -> None:
                 continue
 
             print(f"Applying {path.name}", flush=True)
-            connection.execute(sql, prepare=False)
-            connection.execute(
-                "INSERT INTO public.schema_migrations(version, checksum) VALUES (%s, %s)",
-                (path.name, checksum),
-            )
+            # The migration and its checksum record commit atomically.
+            with connection.transaction():
+                connection.execute(body, prepare=False)
+                connection.execute(
+                    "INSERT INTO public.schema_migrations(version, checksum) VALUES (%s, %s)",
+                    (path.name, checksum),
+                )
+
     print("Database migrations are up to date.", flush=True)
 
 
