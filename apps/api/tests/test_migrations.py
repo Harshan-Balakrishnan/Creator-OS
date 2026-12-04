@@ -24,3 +24,17 @@ def test_auth_migration_uses_hashed_sessions_and_workspace_creator() -> None:
 def test_agency_workspace_type_is_supported() -> None:
     sql = (MIGRATIONS_DIR / "0009_agency_workspace_type.sql").read_text(encoding="utf-8")
     assert "'agency'" in sql
+
+
+
+def test_migration_runner_extracts_transaction_body_atomically() -> None:
+    from app.migrate import _migration_body
+
+    assert _migration_body("BEGIN; SELECT 1; COMMIT;", "test.sql") == "SELECT 1;"
+
+    try:
+        _migration_body("SELECT 1;", "broken.sql")
+    except RuntimeError as exc:
+        assert "BEGIN" in str(exc) and "COMMIT" in str(exc)
+    else:
+        raise AssertionError("Unwrapped migration files must be rejected.")
