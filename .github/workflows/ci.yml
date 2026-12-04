@@ -17,8 +17,8 @@ jobs:
       run:
         working-directory: apps/api
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: "pip"
@@ -57,8 +57,8 @@ jobs:
       run:
         working-directory: apps/api
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: "pip"
@@ -97,6 +97,10 @@ jobs:
         run: python -m app.migrate
         env:
           MIGRATION_DATABASE_URL: postgresql://creator_os_owner:postgres@localhost:5432/creator_os
+      - name: Verify migration runner is idempotent
+        run: python -m app.migrate
+        env:
+          MIGRATION_DATABASE_URL: postgresql://creator_os_owner:postgres@localhost:5432/creator_os
       - name: Test API, database isolation and authentication flows
         run: python -m pytest -q
         env:
@@ -115,8 +119,8 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: "npm"
