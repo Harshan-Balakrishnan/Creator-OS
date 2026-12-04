@@ -1,6 +1,6 @@
-from datetime import datetime, timedelta, timezone
-from typing import Any
 import secrets
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field
@@ -140,7 +140,7 @@ async def register(
 
     session_token = new_secret()
     csrf_token = new_secret()
-    expires_at = datetime.now(timezone.utc) + timedelta(hours=settings.session_ttl_hours)
+    expires_at = datetime.now(UTC) + timedelta(hours=settings.session_ttl_hours)
 
     try:
         async with engine.begin() as connection:
