@@ -55,10 +55,12 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 
 ## Validation performed
 
-- GitHub Actions has successfully run Ruff, the API unit tests, ESLint and a Next.js production build on the branch.
-- A PostgreSQL 16 CI job successfully applied migrations 0001–0009 to a fresh database.
-- A real PostgreSQL test using the restricted API role passed for two-user workspace isolation and rejection of a cross-tenant content write.
-- An end-to-end HTTP test now covers registration, workspace creation, brief creation and logout. Its first CI attempt exposed a FastAPI/OpenTelemetry logger incompatibility; the dependency constraint has been updated and the rerun is pending.
+- GitHub Actions has successfully run Ruff, API tests, ESLint, a Next.js 16 production build and an npm audit with no moderate-or-higher advisories.
+- A PostgreSQL 16 CI job successfully applied migrations 0001–0009 to a fresh database and ran the migration runner a second time to verify idempotency.
+- Real PostgreSQL tests using the restricted API role passed for two-user workspace isolation and rejection of a cross-tenant content write.
+- The end-to-end HTTP test passed registration, CSRF rejection, sign-in, workspace creation, content brief creation, logout and session invalidation (8 API/database tests passed in the integration job).
+- The first HTTP test attempt exposed a FastAPI/OpenTelemetry logger incompatibility; pinning the compatible OpenTelemetry API range resolved it.
+- A full Docker Compose build-and-smoke test is now included in CI; its latest run is pending.
 
 ## Not implemented yet
 
