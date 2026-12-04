@@ -1,7 +1,7 @@
 from typing import Literal
-from uuid import UUID
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/v1/content", tags=["content"])
 
 
 class CreateBriefRequest(BaseModel):
-    workspace_id: UUID
+    workspace_id: str
     objective: str = Field(min_length=3, max_length=500)
     topic: str = Field(min_length=3, max_length=2000)
     content_format: Literal["text_post", "image_post", "carousel", "video", "reel", "story", "article", "other"] = "text_post"
@@ -25,8 +25,6 @@ async def create_brief(
     payload: CreateBriefRequest,
     user: AuthenticatedUser = Depends(require_authenticated_csrf),
 ) -> dict:
-    brief_id = UUID(int=0)
-    from uuid import uuid4
     brief_id = uuid4()
 
     async with engine.begin() as connection:
