@@ -2,7 +2,7 @@
 
 **Founder & Product Creator:** Harshan Balakrishnan  
 **Current milestone:** Application foundation  
-**Branch:** `feature/application-foundation`
+**Branch:** `feature/application-foundation-v1`
 
 The repository began empty. The current branch establishes the first runnable application foundation and an ordered PostgreSQL baseline. It is not yet a complete commercial product.
 
