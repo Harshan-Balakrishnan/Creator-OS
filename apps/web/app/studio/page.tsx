@@ -145,7 +145,7 @@ export default function StudioPage() {
         {workspaces.length === 0 ? (
           <section className="setup-card">
             <div className="setup-number">01</div>
-            <span className="eyebrow">Let's set up your space</span>
+            <span className="eyebrow">Let&apos;s set up your space</span>
             <h2>What are you creating for?</h2>
             <p>Choose the closest fit. You can change and add workspaces later.</p>
             <form onSubmit={createWorkspace} className="form-stack workspace-form">
