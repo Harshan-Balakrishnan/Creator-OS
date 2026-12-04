@@ -73,6 +73,8 @@ services:
       DATABASE_URL: postgresql+psycopg://creator_os_app:${CREATOR_OS_APP_PASSWORD:-creator_os_app_dev_only}@db:5432/${POSTGRES_DB:-creator_os}
       REDIS_URL: redis://redis:6379/0
     depends_on:
+      migrate:
+        condition: service_completed_successfully
       redis:
         condition: service_healthy
     restart: unless-stopped
