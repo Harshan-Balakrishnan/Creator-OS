@@ -34,6 +34,12 @@ def _migration_body(sql: str, filename: str) -> str:
 
 
 def run_migrations() -> None:
+    if not MIGRATIONS_DIR.is_dir():
+        raise FileNotFoundError(f"Database migrations directory does not exist: {MIGRATIONS_DIR}")
+    migration_paths = sorted(MIGRATIONS_DIR.glob("*.sql"))
+    if not migration_paths:
+        raise RuntimeError(f"No SQL migrations found in {MIGRATIONS_DIR}")
+
     settings = get_settings()
     with psycopg.connect(settings.migration_database_url) as connection:
         # Session-level lock prevents two deploy processes applying the same migration.
@@ -49,7 +55,7 @@ def run_migrations() -> None:
         )
         connection.commit()
 
-        for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+        for path in migration_paths:
             sql = path.read_text(encoding="utf-8")
             body = _migration_body(sql, path.name)
             checksum = hashlib.sha256(sql.encode("utf-8")).hexdigest()
