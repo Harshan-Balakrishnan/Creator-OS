@@ -132,3 +132,15 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_API_BASE_URL: http://localhost:8000/api/v1
+
+  local-stack:
+    name: Local stack configuration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate PostgreSQL initialisation script
+        run: bash -n database/init/01-roles.sh
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+      - name: Build API container
+        run: docker build -f apps/api/Dockerfile -t creator-os-api:ci .
