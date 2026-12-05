@@ -24,6 +24,8 @@ jobs:
           cache: "pip"
           cache-dependency-path: apps/api/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
+      - name: Verify Celery Redis transport dependencies
+        run: python -c "from kombu.transport.redis import Channel; import packaging; print('Celery Redis transport dependencies are available.')"
       - run: ruff check app tests
       - run: python -m pytest -q
 
@@ -148,7 +150,8 @@ jobs:
         run: |
           for attempt in $(seq 1 60); do
             if curl --fail --silent http://localhost:8000/health/ready >/dev/null \
-              && curl --fail --silent http://localhost:3000/ >/dev/null; then
+              && curl --fail --silent http://localhost:3000/ >/dev/null \
+              && docker compose ps --status running --services | grep -Fxq worker; then
               echo "Creator OS API and Studio are responding."
               exit 0
             fi
