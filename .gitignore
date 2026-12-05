@@ -1,0 +1,22 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+# Node / Next.js
+node_modules/
+.next/
+out/
+npm-debug.log*
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
