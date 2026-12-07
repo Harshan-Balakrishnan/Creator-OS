@@ -1,7 +1,7 @@
 const CONFIGURED_API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
 const API_BASE =
   CONFIGURED_API_BASE?.replace(/\/+$/, "") ||
-  (process.env.NODE_ENV === "development" ? "http://localhost:8000/api/v1" : "");
+  (process.env.NODE_ENV === "development" ? "http://localhost:8000/api/v1" : "/api/backend/api/v1");
 
 let csrfToken: string | null = null;
 
