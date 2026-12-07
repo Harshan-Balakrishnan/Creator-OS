@@ -156,6 +156,7 @@ Payment webhooks must be verified server-side, processed idempotently and stored
 
 - Keep provider keys in encrypted server-side secret storage.
 - Use a separate OpenAI project/service identity for Creator OS rather than a personal key.
+- ChatGPT Plus and OpenAI API billing are separate. A Plus subscription does not automatically fund Creator OS API calls; set up and monitor the API organisation's billing separately.
 - Set project spend alerts and a hard spending limit before enabling customer generation.
 - Track model, input tokens, output tokens, failed attempts and workspace usage.
 - Set plan quotas from measured cost per successful draft, not guesses.
