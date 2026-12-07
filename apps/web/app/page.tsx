@@ -1,8 +1,10 @@
 import Link from "next/link";
 import {
+  Activity,
   ArrowRight,
   ArrowUpRight,
   AudioLines,
+  CheckCircle2,
   Fingerprint,
   Globe2,
   Languages,
@@ -130,7 +132,7 @@ export default function HomePage() {
                 <div className="voice-capture__icon"><AudioLines size={20} /></div>
                 <div className="voice-capture__copy">
                   <strong>Start with what you know.</strong>
-                  <span>Speak naturally. We'll help shape it.</span>
+                  <span>Speak naturally. We&apos;ll help shape it.</span>
                 </div>
                 <span className="voice-capture__wave" aria-hidden="true">
                   {Array.from({ length: 13 }, (_, index) => <i key={index} />)}
@@ -200,7 +202,7 @@ export default function HomePage() {
       <section className="workflow-section" id="how-it-works">
         <div className="workflow-intro">
           <span className="section-kicker">SIMPLE BY DESIGN</span>
-          <h2>From “I have an idea”<br />to “I'm ready to share.”</h2>
+          <h2>From “I have an idea”<br />to “I&apos;m ready to share.”</h2>
           <p>No complicated marketing language. No pressure to become a designer or copywriter. Just a clear path from thought to content.</p>
           <Link href="/register" className="inline-arrow">Start your first workspace <ArrowRight size={16} /></Link>
         </div>
@@ -239,7 +241,7 @@ export default function HomePage() {
       <section className="closing-cta">
         <div className="closing-cta__glow" aria-hidden="true" />
         <span className="section-kicker">YOUR NEXT IDEA STARTS HERE</span>
-        <h2>You don't need to be a content expert.<br /><span>You just need something to say.</span></h2>
+        <h2>You don&apos;t need to be a content expert.<br /><span>You just need something to say.</span></h2>
         <p>Bring your ideas. Creator OS will help you shape the next step.</p>
         <Link href="/register" className="button button--hero">Create your private workspace <ArrowRight size={17} /></Link>
       </section>
