@@ -89,9 +89,12 @@ To stop the application without deleting its database volume, run `docker compos
 - Private workspace brand memory profiles for brand identity, tone guidance, visual direction and preferred content languages.
 - Voice-to-text capture using the browser speech service when available, with English, Sinhala and Tamil language choices.
 - Raw audio is not uploaded to or stored by Creator OS in this implementation. Browser speech-recognition providers may process audio; the user is shown a consent notice before starting.
-- Background worker scaffold.
+- Background worker with scheduled Celery Beat dispatch for opted-in research.
+- Workspace-scoped Global Intelligence Watchtower with configurable topics, regions, languages, cadence and daily discovery limits.
+- GDELT DOC 2.0 news-index integration that stores source links and article metadata only.
+- Saved discoveries with evidence-domain counts and manual save/dismiss controls.
 
-A saved idea is a content brief only. Brand memory is stored privately per workspace and saved ideas can be reviewed in Studio, but neither is yet connected to AI generation. AI generation, image/video creation, object storage, billing, privacy export/deletion workflows and Facebook publishing are not yet connected. No social account is connected and no post is automatically published.
+A saved idea is a content brief only. Brand memory is stored privately per workspace and saved ideas can be reviewed in Studio, but neither is yet connected to AI generation. AI generation, image/video creation, object storage, billing, privacy export/deletion workflows and Facebook publishing are not yet connected. Global Intelligence currently uses one news-index provider; coverage is not exhaustive, and multiple source domains are evidence indicators rather than fact verification. Automatic research is opt-in per workspace; publishing, spending and account changes are not autonomous. No social account is connected and no post is automatically published.
 
 ## Database and security
 
