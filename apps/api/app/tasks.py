@@ -47,48 +47,51 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
             if remaining <= 0:
                 break
             topics_checked += 1
-            for language in languages[:3]:
+            for region in regions[:3]:
                 if remaining <= 0:
                     break
-                try:
-                    articles = search_gdelt(topic, language, min(5, remaining))
-                except Exception:
-                    continue
-                for article in articles:
+                for language in languages[:3]:
                     if remaining <= 0:
                         break
-                    articles_seen += 1
-                    remaining -= 1
-                    with psycopg.connect(database_url) as connection:
-                        connection.execute("SELECT set_config('app.user_id', %s, true)", (user_id,))
-                        item_id, inserted = connection.execute(
-                            """INSERT INTO app.intelligence_items
-                            (workspace_id,created_by,story_key,title,topic,source_provider,source_count,evidence_status,relevance_score)
-                            VALUES (%s,%s,%s,%s,%s,'gdelt_doc',0,'single_source',50)
-                            ON CONFLICT (workspace_id,story_key) DO UPDATE SET last_seen_at=now(),updated_at=now()
-                            RETURNING id,(xmax=0) AS inserted""",
-                            (workspace_id,user_id,article["story_key"],article["title"][:600],topic[:100]),
-                        ).fetchone()
-                        new_items += int(inserted)
-                        url_hash = hashlib.sha256(article["url"].encode()).hexdigest()
-                        connection.execute(
-                            """INSERT INTO app.intelligence_evidence
-                            (workspace_id,item_id,url_hash,title,article_url,source_domain,source_language,indexed_at)
-                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
-                            ON CONFLICT (workspace_id,item_id,url_hash) DO UPDATE SET last_seen_at=now()""",
-                            (workspace_id,item_id,url_hash,article["title"][:600],article["url"],article["domain"],language,article["indexed_at"]),
-                        )
-                        evidence_count = connection.execute(
-                            "SELECT count(DISTINCT source_domain) FROM app.intelligence_evidence WHERE workspace_id=%s AND item_id=%s",
-                            (workspace_id,item_id),
-                        ).fetchone()[0]
-                        connection.execute(
-                            """UPDATE app.intelligence_items SET source_count=%s,evidence_status=%s,last_seen_at=now()
-                            WHERE id=%s AND workspace_id=%s""",
-                            (evidence_count,"multi_source" if evidence_count >= 2 else "single_source",item_id,workspace_id),
-                        )
-                        connection.commit()
-                time.sleep(0.1)
+                    try:
+                        articles = search_gdelt(topic, language, min(5, remaining), region)
+                    except Exception:
+                        continue
+                    for article in articles:
+                        if remaining <= 0:
+                            break
+                        articles_seen += 1
+                        remaining -= 1
+                        with psycopg.connect(database_url) as connection:
+                            connection.execute("SELECT set_config('app.user_id', %s, true)", (user_id,))
+                            item_id, inserted = connection.execute(
+                                """INSERT INTO app.intelligence_items
+                                (workspace_id,created_by,story_key,title,topic,source_provider,source_count,evidence_status,relevance_score)
+                                VALUES (%s,%s,%s,%s,%s,'gdelt_doc',0,'single_source',50)
+                                ON CONFLICT (workspace_id,story_key) DO UPDATE SET last_seen_at=now(),updated_at=now()
+                                RETURNING id,(xmax=0) AS inserted""",
+                                (workspace_id,user_id,article["story_key"],article["title"][:600],topic[:100]),
+                            ).fetchone()
+                            new_items += int(inserted)
+                            url_hash = hashlib.sha256(article["url"].encode()).hexdigest()
+                            connection.execute(
+                                """INSERT INTO app.intelligence_evidence
+                                (workspace_id,item_id,url_hash,title,article_url,source_domain,source_language,indexed_at)
+                                VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                                ON CONFLICT (workspace_id,item_id,url_hash) DO UPDATE SET last_seen_at=now()""",
+                                (workspace_id,item_id,url_hash,article["title"][:600],article["url"],article["domain"],language,article["indexed_at"]),
+                            )
+                            evidence_count = connection.execute(
+                                "SELECT count(DISTINCT source_domain) FROM app.intelligence_evidence WHERE workspace_id=%s AND item_id=%s",
+                                (workspace_id,item_id),
+                            ).fetchone()[0]
+                            connection.execute(
+                                """UPDATE app.intelligence_items SET source_count=%s,evidence_status=%s,last_seen_at=now()
+                                WHERE id=%s AND workspace_id=%s""",
+                                (evidence_count,"multi_source" if evidence_count >= 2 else "single_source",item_id,workspace_id),
+                            )
+                            connection.commit()
+                    time.sleep(0.1)
 
         with psycopg.connect(database_url) as connection:
             connection.execute("SELECT set_config('app.user_id', %s, true)", (user_id,))
@@ -118,7 +121,7 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
         except Exception:
             pass
         if code == "source_unavailable" and self.request.retries < self.max_retries:
-            raise self.retry(countdown=30 * (self.request.retries + 1))
+            raise self.retry(countdown=30 * (self.request.retries + 1)) from exc
     return {"status":status,"topics_checked":topics_checked,"articles_seen":articles_seen,"new_items":new_items,"error_code":error_code}
 
 
@@ -129,7 +132,8 @@ def dispatch_due_intelligence() -> dict:
         claims = connection.execute("SELECT * FROM app.claim_due_intelligence_workspaces(10)").fetchall()
         connection.commit()
     dispatched = 0
-    for workspace_id,user_id,topics,regions,languages,cadence,daily_limit in claims:
+    for claim in claims:
+        workspace_id, user_id = claim[0], claim[1]
         try:
             with psycopg.connect(database_url) as connection:
                 connection.execute("SELECT set_config('app.user_id', %s, true)", (str(user_id),))
