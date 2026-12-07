@@ -1,0 +1,27 @@
+{
+  "name": "Creator OS Cloud Development",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "forwardPorts": [3000, 8000],
+  "portsAttributes": {
+    "3000": {
+      "label": "Creator OS Studio",
+      "onAutoForward": "openBrowser",
+      "visibility": "private"
+    },
+    "8000": {
+      "label": "Creator OS API",
+      "onAutoForward": "notify",
+      "visibility": "private"
+    }
+  },
+  "postCreateCommand": "cp -n .env.example .env || true",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-azuretools.vscode-docker"
+      ]
+    }
+  }
+}

@@ -1,0 +1,170 @@
+name: Creator OS CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: API checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: apps/api/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Verify Celery Redis transport dependencies
+        run: python -c "from kombu.transport.redis import Channel; import packaging; print('Celery Redis transport dependencies are available.')"
+      - run: ruff check app tests
+      - run: python -m pytest -q
+
+  database:
+    name: PostgreSQL migration and RLS integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: creator_os
+          POSTGRES_USER: creator_os_owner
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U creator_os_owner -d creator_os"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: apps/api/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Create restricted API database role
+        run: |
+          python - <<'PY'
+          import psycopg
+
+          with psycopg.connect(
+              "postgresql://creator_os_owner:postgres@localhost:5432/creator_os",
+              autocommit=True,
+          ) as connection:
+              connection.execute(
+                  "CREATE ROLE creator_os_app LOGIN PASSWORD 'creator_os_app_test' "
+                  "NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS"
+              )
+              connection.execute("CREATE SCHEMA app AUTHORIZATION creator_os_owner")
+              connection.execute("GRANT CONNECT ON DATABASE creator_os TO creator_os_app")
+              connection.execute("GRANT USAGE ON SCHEMA app TO creator_os_app")
+              connection.execute(
+                  "ALTER DEFAULT PRIVILEGES FOR ROLE creator_os_owner IN SCHEMA app "
+                  "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO creator_os_app"
+              )
+              connection.execute(
+                  "ALTER DEFAULT PRIVILEGES FOR ROLE creator_os_owner IN SCHEMA app "
+                  "GRANT USAGE, SELECT ON SEQUENCES TO creator_os_app"
+              )
+              connection.execute(
+                  "ALTER DEFAULT PRIVILEGES FOR ROLE creator_os_owner IN SCHEMA app "
+                  "GRANT EXECUTE ON FUNCTIONS TO creator_os_app"
+              )
+          PY
+      - name: Apply all SQL migrations
+        run: python -m app.migrate
+        env:
+          MIGRATION_DATABASE_URL: postgresql://creator_os_owner:postgres@localhost:5432/creator_os
+      - name: Verify migration runner is idempotent
+        run: python -m app.migrate
+        env:
+          MIGRATION_DATABASE_URL: postgresql://creator_os_owner:postgres@localhost:5432/creator_os
+      - name: Test API, database isolation and authentication flows
+        run: python -m pytest -q
+        env:
+          TEST_DATABASE_URL: postgresql://creator_os_app:creator_os_app_test@localhost:5432/creator_os
+          DATABASE_URL: postgresql+psycopg://creator_os_app:creator_os_app_test@localhost:5432/creator_os
+          REDIS_URL: redis://localhost:6379/0
+          FRONTEND_ORIGINS: http://localhost:3000
+          SESSION_TTL_HOURS: "168"
+          COOKIE_SECURE: "false"
+          RUN_API_INTEGRATION: "1"
+
+  web:
+    name: Web checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/web/package.json
+      - run: npm install
+      - name: Check web dependency security
+        run: npm audit --audit-level=moderate
+      - run: npm run lint
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:8000/api/v1
+
+  local-stack:
+    name: Local stack configuration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate PostgreSQL initialisation script
+        run: bash -n database/init/01-roles.sh
+      - name: Validate Docker Compose configuration
+        run: docker compose config --quiet
+      - name: Validate Codespaces development container configuration
+        run: python -m json.tool .devcontainer/devcontainer.json > /dev/null
+      - name: Start the complete local stack
+        run: docker compose up --build -d
+      - name: Smoke-test Studio and API
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://localhost:8000/health/ready >/dev/null \
+              && curl --fail --silent http://localhost:3000/ >/dev/null \
+              && docker compose ps --status running --services | grep -Fxq worker; then
+              echo "Creator OS API and Studio are responding."
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose ps
+          docker compose logs --no-color
+          exit 1
+      - name: Show local stack logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop local stack and remove test data
+        if: always()
+        run: docker compose down -v

@@ -6,55 +6,110 @@ Creator OS is a global-first, privacy-first AI operating system for individual c
 
 ## Product principles
 
-- Voice-first, multilingual interaction; English, Sinhala and Tamil are initial priorities.
+- Voice-first interaction with English, Sinhala and Tamil as initial language priorities.
 - Human approval is mandatory for every publication. Silence is never consent.
 - Private-by-default customer data and strict workspace isolation.
 - No shared-model training on private customer content by default.
 - Facebook is the first social integration; other platforms use provider adapters.
 - Evidence-led quality checks and asset provenance; no guaranteed growth or monetisation claims.
 
-## Initial architecture
+## Architecture
 
 | Layer | Technology |
 |---|---|
 | Web application | Next.js + TypeScript |
 | API | Python + FastAPI |
-| Database | PostgreSQL + pgvector |
+| Database | PostgreSQL |
 | Background jobs | Redis + Celery |
-| Object storage | Private S3-compatible storage |
-| AI integration | Provider-independent orchestration and model gateway |
-| Monitoring | Sentry + OpenTelemetry |
-| Delivery | Docker + managed cloud hosting |
+| Object storage | Private S3-compatible storage (integration pending) |
+| AI integration | Provider-independent orchestration (integration pending) |
+| Monitoring | Sentry + OpenTelemetry (integration pending) |
+| Delivery | Docker Compose for local development |
 
-Start as a modular monolith. Split services only when measured scale or reliability needs justify it.
+The application starts as a modular monolith. Services should be separated only when measured scale or reliability requirements justify it.
 
-## Repository status
+## Repository layout
 
-This repository was created as an empty repository. The first implementation work reconstructs a coherent, ordered database migration baseline before adding the publishing layer. Earlier migration drafts existed outside this repository and were not executed; they are not treated as applied database state.
+- `apps/web`: Creator OS Studio (Next.js).
+- `apps/api`: Creator OS Core API (FastAPI).
+- `database/migrations`: ordered, checksum-verified PostgreSQL SQL migrations.
+- `database/init`: local database role setup.
+- `docs`: architecture and engineering notes.
 
-## Database migrations
+## Local development
 
-Migrations are ordered and intended for a fresh PostgreSQL database:
+1. Install Docker Desktop and Docker Compose.
+2. Copy `.env.example` to `.env`.
+3. Keep the example passwords only for local development; use new secrets for any shared environment.
+4. From the repository root, run:
 
-1. Identity, organisations, workspaces and memberships.
-2. Workspace access helpers and row-level security.
-3. Brand and audience profiles.
-4. Content briefs, items and append-only versions.
-5. Asset metadata, version attachments and quality assessments.
-6. Social accounts, encrypted credential storage, OAuth state, approvals, schedules, attempts and audit events.
-7. RLS hardening: non-recursive membership visibility, approver-only approval creation and credential ciphertext isolation.
+   ```bash
+   docker compose up --build
+   ```
 
-See `database/migrations/` and `docs/architecture/publishing.md`.
+5. Open:
+   - Studio: http://localhost:3000
+   - API documentation: http://localhost:8000/docs
+   - API readiness: http://localhost:8000/health/ready
 
-## Security boundaries
+The first database startup creates a restricted `creator_os_app` role with `NOBYPASSRLS`. The migration runner uses the database owner; the API uses the restricted role. Database initialisation scripts run only when the PostgreSQL data volume is first created.
 
-- Never collect social-network passwords.
-- OAuth tokens are encrypted by the application before database storage.
-- Raw audio is not retained by default.
-- Every publication is tied to the exact approved content version, account, asset manifest and scheduled time.
-- An uncertain network outcome is not blindly retried; it enters reconciliation to avoid duplicate posts.
-- RLS is a defence-in-depth boundary. The API must authenticate users before setting transaction-scoped identity context; browser clients must never connect directly using a shared database credential.
+To reset a local development database only when you are happy to erase its data:
 
-## Status
+```bash
+docker compose down -v
+docker compose up --build
+```
 
-The PRD is a foundational specification, not a certification or a claim of production readiness. Meta permissions, app review, privacy/legal obligations, infrastructure, provider contracts and real-account publishing must be validated before commercial launch.
+## Cloud development without local Docker storage
+
+If your computer does not have enough disk space for Docker images, you can use GitHub Codespaces to run the development environment on a cloud virtual machine. This repository includes a Codespaces development-container configuration with Docker support and private forwarded ports for Studio and the API.
+
+1. Open the repository on GitHub and switch to the `feature/application-foundation-v1` branch.
+2. Select **Code → Codespaces → Create codespace on feature/application-foundation-v1**.
+3. Check the payer and machine details shown by GitHub before creating the Codespace.
+4. When the browser-based VS Code environment opens, open its terminal and run:
+   ```bash
+   docker compose up --build -d
+   ```
+5. Open the forwarded **Creator OS Studio** port (3000). The API is on forwarded port 8000.
+
+To stop the application without deleting its database volume, run `docker compose down`. Then stop the Codespace from GitHub when you are finished so it does not keep consuming active compute time.
+
+**Cost and data notice:** Codespaces runs on GitHub-hosted compute and storage. Personal accounts have plan-specific included quotas; usage beyond the included quota can require a payment method and spending limit. Review the payer shown in the creation dialog and your [GitHub Codespaces usage](https://github.com/settings/billing) before starting. A Codespace stores a copy of the repository and its development data remotely. Do not place production customer data or production secrets in this development environment.
+
+## Current application scope
+
+- Account registration and sign-in with Argon2id password hashing.
+- Opaque server-side sessions; only session hashes are stored.
+- HttpOnly session cookie and double-submit CSRF protection.
+- Redis-backed authentication rate limiting.
+- Organisation and workspace creation for individual creators, businesses and agencies.
+- Workspace-scoped content brief capture and saved-idea library.
+- Private workspace brand memory profiles for brand identity, tone guidance, visual direction and preferred content languages.
+- Voice-to-text capture using the browser speech service when available, with English, Sinhala and Tamil language choices.
+- Raw audio is not uploaded to or stored by Creator OS in this implementation. Browser speech-recognition providers may process audio; the user is shown a consent notice before starting.
+- Background worker with scheduled Celery Beat dispatch for opted-in research.
+- Workspace-scoped Global Intelligence Watchtower with configurable topics, regions, languages, cadence and daily discovery limits.
+- GDELT DOC 2.0 news-index integration that stores source links and article metadata only.
+- Saved discoveries with evidence-domain counts and manual save/dismiss controls.
+
+A saved idea is a content brief only. Brand memory is stored privately per workspace and saved ideas can be reviewed in Studio, but neither is yet connected to AI generation. AI generation, image/video creation, object storage, billing, privacy export/deletion workflows and Facebook publishing are not yet connected. Global Intelligence currently uses one news-index provider; coverage is not exhaustive, and multiple source domains are evidence indicators rather than fact verification. Automatic research is opt-in per workspace; publishing, spending and account changes are not autonomous. No social account is connected and no post is automatically published.
+
+## Database and security
+
+- Migrations are immutable once applied; the migration runner records SHA-256 checksums and rejects edited applied migrations.
+- The API uses a dedicated database role with `NOBYPASSRLS`.
+- Auth tables are accessed through narrow database functions; the API role has no direct row access to user or session tables.
+- Workspace-scoped queries set `app.user_id` transaction-locally.
+- Browser clients never receive database credentials.
+- Production mode refuses to start unless secure cookies are enabled.
+- Never log passwords, session cookies, CSRF values, access tokens or private customer content.
+
+## CI and validation
+
+GitHub Actions runs Ruff and pytest for the API, PostgreSQL migration and two-tenant RLS integration tests, ESLint and a Next.js production build, an npm security audit, and a Docker Compose build-and-smoke test on hosted runners.
+
+## Not production-ready yet
+
+This is an engineering foundation, not a security certification or public-launch claim. Before a commercial beta, complete database integration tests, independent security review, managed secret/KMS setup, production cookie/domain configuration, backup and deletion verification, provider/legal reviews, observability and incident response.

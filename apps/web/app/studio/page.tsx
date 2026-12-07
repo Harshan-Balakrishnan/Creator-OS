@@ -1,0 +1,766 @@
+"use client";
+
+import Link from "next/link";
+import { Activity, ArrowRight, Bookmark, CheckCircle2, CircleUserRound, Copy, LayoutDashboard, LogOut, Plus, ShieldCheck, Sparkles, Globe2, Play, Pause, RefreshCw, ExternalLink } from "lucide-react";
+import { FormEvent, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
+import { VoiceComposer } from "@/components/voice-composer";
+import { apiRequest } from "@/lib/api";
+
+type Language = "en" | "si" | "ta";
+type Workspace = {
+  id: string;
+  name: string;
+  workspace_type: string;
+  default_language: Language;
+  timezone: string;
+};
+type User = { id: string; email: string; display_name: string | null };
+type Brief = {
+  id: string;
+  topic: string;
+  content_format: string;
+  target_platform: string;
+  language: Language;
+  status: string;
+  created_at: string;
+};
+type CarouselSlide = { slide_number: number; headline: string; body: string; visual_direction: string };
+type ContentItem = {
+  id: string;
+  title: string;
+  content_type: string;
+  status: string;
+  version_id: string;
+  version_number: number;
+  language: Language;
+  target_platform: string;
+  hook: string;
+  caption: string;
+  body: string;
+  call_to_action: string;
+  hashtags: string[];
+  script: string;
+  metadata: {
+    carousel_slides?: CarouselSlide[];
+    alternative_hooks?: string[];
+    fact_check_notes?: string[];
+    creative_direction?: string;
+    generation?: { model?: string; generated_at?: string };
+  };
+  created_at: string;
+};
+type IntelligenceSettings = { workspace_id: string; enabled: boolean; topics: string[]; regions: string[]; languages: Language[]; cadence_minutes: number; autonomy_mode: "manual" | "research"; max_items_per_day: number; next_check_at: string | null; last_checked_at: string | null; last_status: string; };
+type IntelligenceItem = { id: string; title: string; topic: string; source_count: number; evidence_status: string; relevance_score: number; workflow_state: string; first_seen_at: string; last_seen_at: string; provider_name: string; evidence: { title: string; url: string; domain: string; indexed_at: string | null }[]; };
+type BrandProfile = {
+  brand_name: string;
+  description: string | null;
+  tone_of_voice: Record<string, string>;
+  visual_identity: Record<string, string>;
+  preferred_languages: Language[];
+};
+
+export default function StudioPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [selectedWorkspace, setSelectedWorkspace] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [organisationType, setOrganisationType] = useState<"individual" | "business" | "agency">("individual");
+  const [language, setLanguage] = useState<Language>("en");
+  const [idea, setIdea] = useState("");
+  const [format, setFormat] = useState("text_post");
+  const [targetPlatform, setTargetPlatform] = useState("facebook");
+  const [briefs, setBriefs] = useState<Brief[]>([]);
+  const [contentItems, setContentItems] = useState<ContentItem[]>([]);
+  const [loadingBriefs, setLoadingBriefs] = useState(false);
+  const [generatingBriefId, setGeneratingBriefId] = useState<string | null>(null);
+  const [aiConsent, setAiConsent] = useState(false);
+  const [copiedItemId, setCopiedItemId] = useState<string | null>(null);
+  const [briefError, setBriefError] = useState("");
+  const [savingWorkspace, setSavingWorkspace] = useState(false);
+  const [savingIdea, setSavingIdea] = useState(false);
+  const [success, setSuccess] = useState("");
+  const [brandName, setBrandName] = useState("");
+  const [brandDescription, setBrandDescription] = useState("");
+  const [brandTone, setBrandTone] = useState("");
+  const [brandAvoid, setBrandAvoid] = useState("");
+  const [brandVisual, setBrandVisual] = useState("");
+  const [brandLanguages, setBrandLanguages] = useState<Language[]>(["en"]);
+  const [watchSettings, setWatchSettings] = useState<IntelligenceSettings | null>(null);
+  const [watchTopics, setWatchTopics] = useState("");
+  const [watchRegions, setWatchRegions] = useState("global");
+  const [watchCadence, setWatchCadence] = useState(360);
+  const [watchAutonomy, setWatchAutonomy] = useState<"manual" | "research">("manual");
+  const [watchItems, setWatchItems] = useState<IntelligenceItem[]>([]);
+  const [watchMessage, setWatchMessage] = useState("");
+  const [watchBusy, setWatchBusy] = useState(false);
+  const [brandLoading, setBrandLoading] = useState(false);
+  const [savingBrand, setSavingBrand] = useState(false);
+  const [brandMessage, setBrandMessage] = useState("");
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const me = await apiRequest<{ user: User }>("/auth/me");
+        const result = await apiRequest<{ workspaces: Workspace[] }>("/workspaces");
+        setUser(me.user);
+        setWorkspaces(result.workspaces);
+        if (result.workspaces.length) {
+          const initialWorkspace = result.workspaces[0];
+          setSelectedWorkspace(initialWorkspace.id);
+          setLanguage(initialWorkspace.default_language);
+          const [briefResult, brandResult, contentResult] = await Promise.all([
+            apiRequest<{ briefs: Brief[] }>(
+              `/content/briefs?workspace_id=${initialWorkspace.id}&limit=25`,
+            ),
+            apiRequest<{ profile: BrandProfile | null }>(
+              `/workspaces/${initialWorkspace.id}/brand-profile`,
+            ),
+            apiRequest<{ items: ContentItem[] }>(
+              `/content/items?workspace_id=${initialWorkspace.id}&limit=25`,
+            ),
+          ]);
+          setBriefs(briefResult.briefs);
+          setContentItems(contentResult.items);
+          setBrandName(brandResult.profile?.brand_name || initialWorkspace.name);
+          setBrandDescription(brandResult.profile?.description || "");
+          setBrandTone(brandResult.profile?.tone_of_voice.voice || "");
+          setBrandAvoid(brandResult.profile?.tone_of_voice.avoid || "");
+          setBrandVisual(brandResult.profile?.visual_identity.guidance || "");
+          setBrandLanguages(brandResult.profile?.preferred_languages || [initialWorkspace.default_language]);
+          await loadIntelligence(initialWorkspace.id);
+        }
+      } catch {
+        router.replace("/login");
+      } finally {
+        setLoading(false);
+      }
+    }
+    void load();
+  }, [router]);
+
+  async function loadIntelligence(workspaceId: string) {
+    try {
+      const [settingsResult, itemsResult] = await Promise.all([
+        apiRequest<{ settings: IntelligenceSettings | null }>(`/intelligence/settings?workspace_id=${workspaceId}`),
+        apiRequest<{ items: IntelligenceItem[] }>(`/intelligence/items?workspace_id=${workspaceId}`),
+      ]);
+      const saved = settingsResult.settings;
+      setWatchSettings(saved);
+      setWatchTopics(saved?.topics.join(", ") || "");
+      setWatchRegions(saved?.regions.join(", ") || "global");
+      setWatchCadence(saved?.cadence_minutes || 360);
+      setWatchAutonomy(saved?.autonomy_mode || "manual");
+      setWatchItems(itemsResult.items);
+    } catch (err) {
+      setWatchMessage(err instanceof Error ? err.message : "Global Intelligence settings could not be loaded.");
+    }
+  }
+
+  async function saveWatchSettings(enabled: boolean) {
+    if (!selectedWorkspace) return;
+    setWatchBusy(true);
+    setWatchMessage("");
+    try {
+      const topics = watchTopics.split(",").map((v) => v.trim()).filter(Boolean);
+      const regions = watchRegions.split(",").map((v) => v.trim()).filter(Boolean);
+      const result = await apiRequest<{ settings: IntelligenceSettings }>("/intelligence/settings", {
+        method: "PUT",
+        body: JSON.stringify({
+          workspace_id: selectedWorkspace, enabled, topics, regions,
+          languages: brandLanguages, cadence_minutes: watchCadence,
+          autonomy_mode: watchAutonomy, max_items_per_day: 30,
+        }),
+      });
+      setWatchSettings(result.settings);
+      setWatchMessage(enabled ? "Global Intelligence monitoring is enabled for this workspace." : "Monitoring is paused.");
+    } catch (err) {
+      setWatchMessage(err instanceof Error ? err.message : "Settings could not be saved.");
+    } finally {
+      setWatchBusy(false);
+    }
+  }
+
+  async function runIntelligenceScan() {
+    if (!selectedWorkspace) return;
+    setWatchBusy(true);
+    setWatchMessage("");
+    try {
+      await apiRequest(`/intelligence/scan?workspace_id=${selectedWorkspace}`, { method: "POST" });
+      setWatchMessage("Your research scan has been queued. Refresh the page in a moment to see discoveries.");
+    } catch (err) {
+      setWatchMessage(err instanceof Error ? err.message : "A scan could not be started.");
+    } finally {
+      setWatchBusy(false);
+    }
+  }
+
+  async function updateIntelligenceItem(itemId: string, state: "saved" | "dismissed") {
+    if (!selectedWorkspace) return;
+    try {
+      await apiRequest(`/intelligence/items/${itemId}?workspace_id=${selectedWorkspace}&state=${state}`, { method: "PATCH" });
+      setWatchItems((items) => items.filter((item) => item.id !== itemId));
+    } catch (err) {
+      setWatchMessage(err instanceof Error ? err.message : "The discovery could not be updated.");
+    }
+  }
+
+  async function refreshBriefs(workspaceId: string) {
+    setLoadingBriefs(true);
+    setBriefError("");
+    try {
+      const result = await apiRequest<{ briefs: Brief[] }>(
+        `/content/briefs?workspace_id=${workspaceId}&limit=25`,
+      );
+      setBriefs(result.briefs);
+    } catch (err) {
+      setBriefError(err instanceof Error ? err.message : "Saved ideas could not be loaded.");
+    } finally {
+      setLoadingBriefs(false);
+    }
+  }
+
+  async function refreshContentItems(workspaceId: string) {
+    try {
+      const result = await apiRequest<{ items: ContentItem[] }>(
+        `/content/items?workspace_id=${workspaceId}&limit=25`,
+      );
+      setContentItems(result.items);
+    } catch (err) {
+      setBriefError(err instanceof Error ? err.message : "Generated drafts could not be loaded.");
+    }
+  }
+
+  async function loadBrandProfile(workspaceId: string, availableWorkspaces: Workspace[]) {
+    setBrandLoading(true);
+    setBrandMessage("");
+    try {
+      const { profile } = await apiRequest<{ profile: BrandProfile | null }>(
+        `/workspaces/${workspaceId}/brand-profile`,
+      );
+      const selected = availableWorkspaces.find((item) => item.id === workspaceId);
+      setBrandName(profile?.brand_name || selected?.name || "");
+      setBrandDescription(profile?.description || "");
+      setBrandTone(profile?.tone_of_voice.voice || "");
+      setBrandAvoid(profile?.tone_of_voice.avoid || "");
+      setBrandVisual(profile?.visual_identity.guidance || "");
+      setBrandLanguages(profile?.preferred_languages || [selected?.default_language || "en"]);
+    } catch (err) {
+      setBrandMessage(err instanceof Error ? err.message : "Brand memory could not be loaded.");
+    } finally {
+      setBrandLoading(false);
+    }
+  }
+
+  async function selectWorkspace(workspaceId: string) {
+    setSelectedWorkspace(workspaceId);
+    const selected = workspaces.find((item) => item.id === workspaceId);
+    if (selected) setLanguage(selected.default_language);
+    await Promise.all([
+      refreshBriefs(workspaceId),
+      refreshContentItems(workspaceId),
+      loadBrandProfile(workspaceId, workspaces),
+      loadIntelligence(workspaceId),
+    ]);
+  }
+
+  async function saveBrandProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedWorkspace) return;
+    setBrandMessage("");
+    setSavingBrand(true);
+    const toneOfVoice = Object.fromEntries(
+      Object.entries({ voice: brandTone.trim(), avoid: brandAvoid.trim() }).filter(([, value]) => value),
+    );
+    const visualIdentity = brandVisual.trim() ? { guidance: brandVisual.trim() } : {};
+    try {
+      await apiRequest(`/workspaces/${selectedWorkspace}/brand-profile`, {
+        method: "PUT",
+        body: JSON.stringify({
+          brand_name: brandName,
+          description: brandDescription,
+          tone_of_voice: toneOfVoice,
+          visual_identity: visualIdentity,
+          preferred_languages: brandLanguages,
+        }),
+      });
+      setBrandMessage("Your private brand memory has been saved.");
+    } catch (err) {
+      setBrandMessage(err instanceof Error ? err.message : "Brand memory could not be saved.");
+    } finally {
+      setSavingBrand(false);
+    }
+  }
+
+  function toggleBrandLanguage(value: Language, checked: boolean) {
+    setBrandLanguages((current) => {
+      if (checked) return current.includes(value) ? current : [...current, value];
+      if (current.length === 1) return current;
+      return current.filter((item) => item !== value);
+    });
+  }
+
+  async function createWorkspace(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setSavingWorkspace(true);
+    try {
+      const result = await apiRequest<{ workspace: Workspace }>("/workspaces", {
+        method: "POST",
+        body: JSON.stringify({
+          name: workspaceName,
+          organisation_type: organisationType,
+          default_language: language,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        }),
+      });
+      setWorkspaces([result.workspace]);
+      setSelectedWorkspace(result.workspace.id);
+      setSuccess("Your private workspace is ready.");
+      await Promise.all([
+        refreshBriefs(result.workspace.id),
+        refreshContentItems(result.workspace.id),
+        loadBrandProfile(result.workspace.id, [result.workspace]),
+      ]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create your workspace.");
+    } finally {
+      setSavingWorkspace(false);
+    }
+  }
+
+  async function saveIdea(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedWorkspace) return;
+    setError("");
+    setSuccess("");
+    setSavingIdea(true);
+    try {
+      const result = await apiRequest<{ brief: { message: string } }>("/content/briefs", {
+        method: "POST",
+        body: JSON.stringify({
+          workspace_id: selectedWorkspace,
+          objective: "Create useful and original social content from the customer's idea.",
+          topic: idea,
+          content_format: format,
+          target_platform: targetPlatform,
+          language,
+        }),
+      });
+      setSuccess(result.brief.message);
+      setIdea("");
+      await refreshBriefs(selectedWorkspace);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Your idea could not be saved.");
+    } finally {
+      setSavingIdea(false);
+    }
+  }
+
+  async function generateBrief(briefId: string) {
+    if (!selectedWorkspace) return;
+    if (!aiConsent) {
+      setError("Please confirm the AI data-sharing notice before generating a draft.");
+      return;
+    }
+    setError("");
+    setSuccess("");
+    setGeneratingBriefId(briefId);
+    try {
+      const result = await apiRequest<{
+        item: { id: string; title: string };
+        usage: { requests_remaining_today: number; daily_limit: number };
+      }>(\`/content/briefs/\${briefId}/generate\`, { method: "POST" });
+      setSuccess(
+        \`“\${result.item.title}” is saved as a private draft. \${result.usage.requests_remaining_today} of \${result.usage.daily_limit} daily AI drafts remain.\`,
+      );
+      await refreshContentItems(selectedWorkspace);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The AI draft could not be generated.");
+    } finally {
+      setGeneratingBriefId(null);
+    }
+  }
+
+  async function copyDraft(item: ContentItem) {
+    const text = [
+      item.hook,
+      item.caption,
+      item.body,
+      item.script,
+      item.call_to_action,
+      item.hashtags.join(" "),
+    ].filter(Boolean).join("\n\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedItemId(item.id);
+    } catch {
+      setBriefError("Clipboard access was unavailable. Select and copy the draft text instead.");
+    }
+  }
+
+  async function signOut() {
+    try {
+      await apiRequest("/auth/logout", { method: "POST" });
+    } finally {
+      router.replace("/");
+    }
+  }
+
+  if (loading) {
+    return <main className="studio-loading"><span className="loading-orb" />Preparing your private studio…</main>;
+  }
+
+  return (
+    <main className="studio-shell">
+      <aside className="studio-sidebar">
+        <Link href="/" className="brand-mark"><span className="brand-symbol">C</span><span>creator<span className="brand-light">OS</span></span></Link>
+        <div className="workspace-chip"><span className="workspace-chip__dot" /> PRIVATE WORKSPACE</div>
+        <nav className="studio-nav" aria-label="Studio navigation">
+          <a className="studio-nav__item studio-nav__item--active" href="#overview"><LayoutDashboard size={18} /> Overview</a>
+          <a className="studio-nav__item" href="#brand-memory"><ShieldCheck size={18} /> Brand memory</a>
+          <a className="studio-nav__item" href="#create"><Sparkles size={18} /> Create content</a>
+          <a className="studio-nav__item" href="#saved-ideas"><LayoutDashboard size={18} /> Saved ideas</a>
+          <a className="studio-nav__item" href="#global-intelligence"><Globe2 size={18} /> Global intelligence</a>
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="privacy-mini"><ShieldCheck size={17} /><span>Your work is private.<br />You stay in control.</span></div>
+          <button type="button" className="sidebar-account" onClick={signOut}>
+            <span className="avatar"><CircleUserRound size={19} /></span>
+            <span className="account-text"><strong>{user?.display_name || "Your account"}</strong><small>Sign out</small></span>
+            <LogOut size={16} />
+          </button>
+        </div>
+      </aside>
+
+      <nav className="mobile-dock" aria-label="Quick studio navigation">
+        <a href="#overview"><LayoutDashboard /><span>Home</span></a>
+        <a href="#create"><Sparkles /><span>Create</span></a>
+        <a href="#brand-memory"><ShieldCheck /><span>Brand</span></a>
+        <a href="#global-intelligence"><Globe2 /><span>Explore</span></a>
+        <a href="#saved-ideas"><Bookmark /><span>Library</span></a>
+      </nav>
+
+      <section className="studio-main" id="overview">
+        <header className="studio-topbar">
+          <div><span className="eyebrow">YOUR CREATIVE SPACE</span><h1>Your ideas, in motion.</h1></div>
+          <span className="profile-pill"><span className="online-dot" /> {user?.email}</span>
+        </header>
+
+        {workspaces.length === 0 ? (
+          <section className="setup-card">
+            <div className="setup-number">01</div>
+            <span className="eyebrow">Let&apos;s set up your space</span>
+            <h2>What are you creating for?</h2>
+            <p>Choose the closest fit. You can change and add workspaces later.</p>
+            <form onSubmit={createWorkspace} className="form-stack workspace-form">
+              <label>Workspace name
+                <input value={workspaceName} onChange={(event) => setWorkspaceName(event.target.value)} placeholder="Your name or business name" minLength={2} maxLength={100} required />
+              </label>
+              <label>This workspace is for
+                <select value={organisationType} onChange={(event) => setOrganisationType(event.target.value as typeof organisationType)}>
+                  <option value="individual">My personal creator profile</option>
+                  <option value="business">My business</option>
+                  <option value="agency">My agency</option>
+                </select>
+              </label>
+              <label>Preferred language
+                <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+                  <option value="en">English</option>
+                  <option value="si">සිංහල</option>
+                  <option value="ta">தமிழ்</option>
+                </select>
+              </label>
+              {error && <p className="form-error" role="alert">{error}</p>}
+              <button className="button" type="submit" disabled={savingWorkspace}>
+                {savingWorkspace ? "Creating workspace…" : "Create my workspace"} <ArrowRight size={17} />
+              </button>
+            </form>
+          </section>
+        ) : (
+          <>
+            <section className="welcome-banner">
+              <div className="welcome-banner__glow" aria-hidden="true" />
+              <div>
+                <span className="eyebrow">YOUR NEXT IDEA STARTS HERE</span>
+                <h2>Big ideas can start<br />with a simple conversation.</h2>
+                <p>No marketing jargon. No need to write perfect English. Just tell us what you have in mind.</p>
+              </div>
+              <div className="banner-art"><div className="banner-ring banner-ring--one" /><div className="banner-ring banner-ring--two" /><div className="banner-star"><Sparkles size={27} /></div></div>
+            </section>
+
+            <div className="studio-metrics" aria-label="Workspace overview">
+              <article className="studio-metric">
+                <span className="studio-metric__icon"><Bookmark size={16} /></span>
+                <span className="studio-metric__label">SAVED IDEAS</span>
+                <strong>{briefs.length}</strong>
+                <small>Your private content library</small>
+              </article>
+              <article className="studio-metric">
+                <span className="studio-metric__icon studio-metric__icon--violet"><Globe2 size={16} /></span>
+                <span className="studio-metric__label">DISCOVERIES</span>
+                <strong>{watchItems.length}</strong>
+                <small>Recent research items</small>
+              </article>
+              <article className="studio-metric">
+                <span className="studio-metric__icon studio-metric__icon--blue"><ShieldCheck size={16} /></span>
+                <span className="studio-metric__label">BRAND MEMORY</span>
+                <strong>{brandName.trim() ? "Ready" : "Set up"}</strong>
+                <small>{brandName.trim() ? brandName : "Add your brand details"}</small>
+              </article>
+              <article className="studio-metric">
+                <span className="studio-metric__icon studio-metric__icon--gold"><Activity size={16} /></span>
+                <span className="studio-metric__label">RESEARCH MODE</span>
+                <strong>{watchSettings?.enabled ? "On" : "Paused"}</strong>
+                <small>{watchSettings?.autonomy_mode === "research" ? "Automatic research opted in" : "Manual control"}</small>
+              </article>
+            </div>
+
+            <section className="create-card" id="brand-memory">
+              <div className="create-card__heading">
+                <div><span className="eyebrow">YOUR BRAND MEMORY</span><h2>Teach Creator OS about your brand</h2></div>
+                <span className="step-pill">PRIVATE SETTINGS</span>
+              </div>
+              <p className="brand-memory-intro">
+                Save your preferred voice, words to avoid and visual direction. These settings stay in your workspace and can guide future AI drafts when generation is enabled.
+              </p>
+              {brandLoading ? (
+                <p className="inline-message" role="status">Loading your saved brand memory…</p>
+              ) : (
+                <form onSubmit={saveBrandProfile} className="form-stack">
+                  <label>Brand or creator name
+                    <input value={brandName} onChange={(event) => setBrandName(event.target.value)} minLength={2} maxLength={120} required />
+                  </label>
+                  <label>What do you do? (optional)
+                    <textarea className="brand-textarea" value={brandDescription} onChange={(event) => setBrandDescription(event.target.value)} rows={3} maxLength={2000} placeholder="Describe your page, business, audience or the value you provide." />
+                  </label>
+                  <div className="field-row">
+                    <label>How should your content sound?
+                      <textarea className="brand-textarea" value={brandTone} onChange={(event) => setBrandTone(event.target.value)} rows={3} maxLength={500} placeholder="Friendly, simple, confident, funny, educational…" />
+                    </label>
+                    <label>What should it avoid?
+                      <textarea className="brand-textarea" value={brandAvoid} onChange={(event) => setBrandAvoid(event.target.value)} rows={3} maxLength={500} placeholder="False promises, aggressive sales language, jargon…" />
+                    </label>
+                  </div>
+                  <label>Visual direction (optional)
+                    <textarea className="brand-textarea" value={brandVisual} onChange={(event) => setBrandVisual(event.target.value)} rows={2} maxLength={500} placeholder="Colours, photography style, design preferences…" />
+                  </label>
+                  <div className="brand-language-group">
+                    <span className="brand-language-title">Languages you want to create in</span>
+                    <div className="brand-language-options">
+                      {([
+                        ["en", "English"],
+                        ["si", "සිංහල"],
+                        ["ta", "தமிழ்"],
+                      ] as const).map(([value, label]) => (
+                        <label key={value}>
+                          <input
+                            type="checkbox"
+                            checked={brandLanguages.includes(value)}
+                            onChange={(event) => toggleBrandLanguage(value, event.target.checked)}
+                            disabled={brandLanguages.length === 1 && brandLanguages.includes(value)}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  {brandMessage && <p className="inline-message" role="status">{brandMessage}</p>}
+                  <div className="create-card__footer">
+                    <span><ShieldCheck size={16} /> Your brand memory is private to this workspace.</span>
+                    <button className="button" type="submit" disabled={savingBrand || brandName.trim().length < 2}>
+                      {savingBrand ? "Saving brand memory…" : "Save brand memory"} <CheckCircle2 size={17} />
+                    </button>
+                  </div>
+                </form>
+              )}
+            </section>
+
+            <section className="create-card" id="create">
+              <div className="create-card__heading">
+                <div><span className="eyebrow">CONTENT STARTER</span><h2>What would you like to create?</h2></div>
+                <span className="step-pill">STEP 01 / 03</span>
+              </div>
+              <form onSubmit={saveIdea} className="form-stack">
+                <div className="field-row field-row--three">
+                  <label>Workspace
+                    <select value={selectedWorkspace} onChange={(event) => void selectWorkspace(event.target.value)}>
+                      {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
+                    </select>
+                  </label>
+                  <label>Content type
+                    <select value={format} onChange={(event) => setFormat(event.target.value)}>
+                      <option value="text_post">A post with a caption</option>
+                      <option value="image_post">An image post</option>
+                      <option value="carousel">A carousel</option>
+                      <option value="video">A video idea</option>
+                    </select>
+                  </label>
+                  <label>Platform
+                    <select value={targetPlatform} onChange={(event) => setTargetPlatform(event.target.value)}>
+                      <option value="facebook">Facebook</option>
+                      <option value="instagram">Instagram</option>
+                      <option value="youtube">YouTube</option>
+                      <option value="tiktok">TikTok</option>
+                      <option value="linkedin">LinkedIn</option>
+                      <option value="x">X</option>
+                    </select>
+                  </label>
+                </div>
+                <VoiceComposer value={idea} onChange={setIdea} language={language} onLanguageChange={setLanguage} />
+                <label className="ai-consent">
+                  <input type="checkbox" checked={aiConsent} onChange={(event) => setAiConsent(event.target.checked)} />
+                  <span>
+                    I understand that generating a draft sends this idea and my saved brand profile to OpenAI for processing. I will not include sensitive personal information. Nothing is published automatically.
+                  </span>
+                </label>
+                {error && <p className="form-error" role="alert">{error}</p>}
+                {success && <p className="success-message" role="status"><CheckCircle2 size={18} /> {success}</p>}
+                <div className="create-card__footer">
+                  <span><ShieldCheck size={16} /> Nothing is published without your approval.</span>
+                  <button className="button" type="submit" disabled={savingIdea || idea.trim().length < 3}>
+                    {savingIdea ? "Saving your idea…" : "Save my idea"} <Plus size={17} />
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <section className="create-card" id="global-intelligence">
+              <div className="create-card__heading">
+                <div><span className="eyebrow">GLOBAL WATCHTOWER</span><h2>Understand what is happening in your world</h2></div>
+                <span className="step-pill">{watchSettings?.enabled ? "MONITORING ON" : "MONITORING OFF"}</span>
+              </div>
+              <p className="brand-memory-intro">Choose topics that matter to your audience. Creator OS discovers public news-index references, records sources and groups repeat discoveries. This is not exhaustive global coverage and does not prove that a story is true.</p>
+              <div className="form-stack">
+                <label>Topics (comma separated, up to 5)
+                  <input value={watchTopics} onChange={(event) => setWatchTopics(event.target.value)} placeholder="Artificial intelligence, small business, education" maxLength={500} />
+                </label>
+                <label>Regions (comma separated)
+                  <input value={watchRegions} onChange={(event) => setWatchRegions(event.target.value)} placeholder="global, Sri Lanka, India" maxLength={500} />
+                </label>
+                <div className="field-row">
+                  <label>Check frequency
+                    <select value={watchCadence} onChange={(event) => setWatchCadence(Number(event.target.value))}>
+                      <option value={60}>Every hour</option><option value={360}>Every 6 hours</option><option value={720}>Every 12 hours</option><option value={1440}>Daily</option>
+                    </select>
+                  </label>
+                  <label>Autonomy
+                    <select value={watchAutonomy} onChange={(event) => setWatchAutonomy(event.target.value as "manual" | "research")}>
+                      <option value="manual">Manual research only</option>
+                      <option value="research">Automatic research (opt-in)</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="create-card__footer">
+                  <span><ShieldCheck size={16} /> Research only. No publishing or external account access.</span>
+                  <div className="watch-actions">
+                    <button type="button" className="button button--small" disabled={watchBusy} onClick={() => void saveWatchSettings(true)}><Play size={15}/> Enable</button>
+                    <button type="button" className="button button--small button--muted" disabled={watchBusy} onClick={() => void saveWatchSettings(false)}><Pause size={15}/> Pause</button>
+                    <button type="button" className="button button--small button--muted" disabled={watchBusy} onClick={() => void runIntelligenceScan()}><RefreshCw size={15}/> Scan now</button>
+                  </div>
+                </div>
+                {watchMessage && <p className="inline-message" role="status">{watchMessage}</p>}
+                <p className="watch-meta">Status: {watchSettings?.last_status || "Not configured"} · Last scan: {watchSettings?.last_checked_at ? new Date(watchSettings.last_checked_at).toLocaleString() : "Never"} · Daily discovery limit: 30</p>
+                <div className="watch-discoveries">
+                  <h3>Recent discoveries ({watchItems.length})</h3>
+                  {watchItems.length === 0 ? <p className="inline-message">No discoveries yet. Add topics and start your first scan.</p> : watchItems.map((item) => (
+                    <article className="watch-item" key={item.id}>
+                      <div className="watch-item__body">
+                        <h4>{item.title}</h4>
+                        <p>{item.topic} · {item.provider_name} · {item.source_count} source(s) · {item.evidence_status === "multi_source" ? "Multiple sources" : "Single source; not corroborated"}</p>
+                        {item.evidence.slice(0, 3).map((evidence) => <a key={evidence.url} href={evidence.url} target="_blank" rel="noreferrer">{evidence.domain} <ExternalLink size={12}/></a>)}
+                      </div>
+                      <div className="watch-item__actions">
+                        <button type="button" onClick={() => void updateIntelligenceItem(item.id, "saved")}>Save</button>
+                        <button type="button" onClick={() => void updateIntelligenceItem(item.id, "dismissed")}>Dismiss</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="create-card" id="saved-ideas">
+              <div className="create-card__heading">
+                <div><span className="eyebrow">YOUR PRIVATE LIBRARY</span><h2>Saved ideas</h2></div>
+                <span className="step-pill">{briefs.length} SAVED</span>
+              </div>
+              <p className="brand-memory-intro">Your ideas are stored in this workspace. They are drafts, not published posts.</p>
+              {loadingBriefs ? (
+                <p className="inline-message" role="status">Loading your ideas…</p>
+              ) : briefError ? (
+                <p className="form-error" role="alert">{briefError}</p>
+              ) : briefs.length === 0 ? (
+                <p className="inline-message">No saved ideas yet. Your first idea will appear here.</p>
+              ) : (
+                <div className="saved-ideas-list">
+                  {briefs.map((brief) => (
+                    <article className="saved-idea" key={brief.id}>
+                      <div className="saved-idea__main">
+                        <h3>{brief.topic}</h3>
+                        <p>{brief.target_platform} · {brief.content_format.replaceAll("_", " ")} · {brief.language.toUpperCase()}</p>
+                      </div>
+                      <div className="saved-idea__actions">
+                        <span className="saved-idea__status">{brief.status}</span>
+                        <button
+                          type="button"
+                          className="button button--small button--muted"
+                          disabled={!aiConsent || generatingBriefId !== null}
+                          onClick={() => void generateBrief(brief.id)}
+                        >
+                          {generatingBriefId === brief.id ? "Creating draft…" : "Generate AI draft"} <Sparkles size={14} />
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+              <div className="generated-drafts">
+                <div className="generated-drafts__heading">
+                  <h3>AI-generated drafts</h3>
+                  <span>{contentItems.length} saved</span>
+                </div>
+                {contentItems.length === 0 ? (
+                  <p className="inline-message">Your generated drafts will appear here. They remain private until you choose what to do next.</p>
+                ) : contentItems.map((item) => (
+                  <article className="generated-draft" key={item.id}>
+                    <div className="generated-draft__top">
+                      <div>
+                        <span className="eyebrow">{item.target_platform} · {item.content_type.replaceAll("_", " ")} · VERSION {item.version_number}</span>
+                        <h3>{item.title}</h3>
+                      </div>
+                      <button type="button" className="button button--small button--muted" onClick={() => void copyDraft(item)}>
+                        <Copy size={14} /> {copiedItemId === item.id ? "Copied" : "Copy draft"}
+                      </button>
+                    </div>
+                    {item.hook && <p className="generated-draft__hook">{item.hook}</p>}
+                    {item.caption && <p className="generated-draft__text">{item.caption}</p>}
+                    {item.body && item.body !== item.caption && <p className="generated-draft__text">{item.body}</p>}
+                    {item.script && <details><summary>Video script</summary><p className="generated-draft__text">{item.script}</p></details>}
+                    {item.metadata.carousel_slides?.length ? (
+                      <details><summary>{item.metadata.carousel_slides.length} carousel slides</summary>
+                        <ol>{item.metadata.carousel_slides.map((slide) => <li key={slide.slide_number}><strong>{slide.headline}</strong><p>{slide.body}</p><small>{slide.visual_direction}</small></li>)}</ol>
+                      </details>
+                    ) : null}
+                    {item.metadata.fact_check_notes?.length ? (
+                      <div className="generated-draft__checks"><strong>Claims to verify before publishing</strong><ul>{item.metadata.fact_check_notes.map((note, index) => <li key={index}>{note}</li>)}</ul></div>
+                    ) : null}
+                    {item.hashtags.length > 0 && <p className="generated-draft__hashtags">{item.hashtags.join(" ")}</p>}
+                    <div className="generated-draft__footer">
+                      <span><ShieldCheck size={13} /> Draft only · Not published</span>
+                      <span>{item.metadata.generation?.model || "AI model"}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+      </section>
+    </main>
+  );
+}
