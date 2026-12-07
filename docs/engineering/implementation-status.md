@@ -60,12 +60,13 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 ## Validation performed
 
 - GitHub Actions has successfully run Ruff, API tests, ESLint, a Next.js 16 production build and an npm audit with no moderate-or-higher advisories.
-- A PostgreSQL 16 CI job successfully applied migrations 0001–0009 to a fresh database and ran the migration runner a second time to verify idempotency.
+- A PostgreSQL 16 CI job successfully applied migrations 0001–0010 to a fresh database and ran the migration runner a second time to verify idempotency.
 - Real PostgreSQL tests using the restricted API role passed for two-user workspace isolation and rejection of a cross-tenant content write.
-- The end-to-end HTTP test covers registration, CSRF rejection, sign-in, workspace creation, brand memory create/read/update, content brief creation, logout and session invalidation.
+- The end-to-end HTTP test covers registration, CSRF rejection, sign-in, workspace creation, brand memory create/read/update, content brief creation/listing, tenant-isolation checks, logout and session invalidation.
 - The first HTTP test attempt exposed a FastAPI/OpenTelemetry logger incompatibility; pinning the compatible OpenTelemetry API range resolved it.
-- The full Docker Compose build-and-smoke test passed: PostgreSQL initialisation and migrations completed, the API readiness endpoint responded and the Next.js Studio served its landing page.
-- A local first-run issue exposed a missing Python `packaging` dependency in Celery's Redis transport. The dependency is now explicit, and CI verifies both the Redis transport import and that the worker service is running.
+- The full Docker Compose build-and-smoke test passed: PostgreSQL initialisation and migrations completed, the API readiness endpoint responded, the Next.js Studio served its landing page and the Celery worker stayed running.
+- A local first-run issue exposed a missing Python `packaging` dependency in Celery's Redis transport. The dependency is now explicit; CI verifies the Redis transport import and confirms that the worker service stays running.
+- The PostgreSQL integration job passed 10 tests, including brand profile create/read/update, saved-idea listing, duplicate-language validation and cross-workspace privacy checks.
 
 ## Current Creator Brain groundwork
 
@@ -81,6 +82,7 @@ The product now captures structured brand memory and keeps saved ideas visible i
 - Billing, subscriptions and AI credit accounting.
 - Facebook OAuth, Meta permissions/app review, provider adapter and real publishing.
 - Production secret/KMS integration, deployment, monitoring, incident response and independent security review.
+- Actual GitHub Codespaces creation and browser session verification (repository configuration is prepared but has not been opened in a paid or personal Codespace).
 
 ## Safety and release status
 
