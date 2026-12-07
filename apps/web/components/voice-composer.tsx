@@ -99,6 +99,9 @@ export function VoiceComposer({
           <span className="eyebrow">Speak naturally</span>
           <h3>Your idea, in your own words</h3>
         </div>
+        <div className={listening ? "voice-signal voice-signal--active" : "voice-signal"} aria-hidden="true">
+          {Array.from({ length: 9 }, (_, index) => <i key={index} />)}
+        </div>
         <label className="language-select">
           <span className="sr-only">Speech language</span>
           <select
