@@ -1,0 +1,242 @@
+from datetime import UTC, datetime, timedelta
+from typing import Literal
+from uuid import UUID, uuid4
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import text
+
+from app.auth import AuthenticatedUser, get_current_user, require_authenticated_csrf
+from app.db import engine, set_user_context
+
+router = APIRouter(prefix="/api/v1/intelligence", tags=["global intelligence"])
+
+LANGUAGES = {"en", "si", "ta"}
+
+
+class WatchSettingsRequest(BaseModel):
+    workspace_id: UUID
+    enabled: bool = False
+    topics: list[str] = Field(default_factory=list, max_length=5)
+    regions: list[str] = Field(default_factory=lambda: ["global"], max_length=10)
+    languages: list[Literal["en", "si", "ta"]] = Field(default_factory=lambda: ["en"], min_length=1, max_length=3)
+    cadence_minutes: Literal[60, 360, 720, 1440] = 360
+    autonomy_mode: Literal["manual", "research"] = "manual"
+    max_items_per_day: int = Field(default=30, ge=10, le=100)
+
+    @field_validator("topics")
+    @classmethod
+    def clean_topics(cls, values: list[str]) -> list[str]:
+        cleaned = [value.strip() for value in values if value.strip()]
+        if any(len(value) > 100 for value in cleaned):
+            raise ValueError("Each topic must be at most 100 characters.")
+        if len({value.casefold() for value in cleaned}) != len(cleaned):
+            raise ValueError("Topics must be unique.")
+        return cleaned
+
+    @field_validator("regions")
+    @classmethod
+    def clean_regions(cls, values: list[str]) -> list[str]:
+        cleaned = [value.strip().lower() for value in values if value.strip()]
+        if not cleaned or any(len(value) > 80 for value in cleaned):
+            raise ValueError("Choose at least one valid region.")
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("Regions must be unique.")
+        return cleaned
+
+
+async def _workspace(connection, workspace_id: UUID) -> None:
+    found = await connection.execute(
+        text("SELECT id FROM app.workspaces WHERE id=:id"), {"id": workspace_id}
+    )
+    if found.scalar_one_or_none() is None:
+        raise HTTPException(status_code=404, detail="Workspace not found.")
+
+
+def _settings(row) -> dict:
+    return {
+        "workspace_id": str(row["workspace_id"]),
+        "enabled": row["enabled"],
+        "topics": row["topics"],
+        "regions": row["regions"],
+        "languages": row["languages"],
+        "cadence_minutes": row["cadence_minutes"],
+        "autonomy_mode": row["autonomy_mode"],
+        "max_items_per_day": row["max_items_per_day"],
+        "next_check_at": row["next_check_at"].isoformat() if row["next_check_at"] else None,
+        "last_checked_at": row["last_checked_at"].isoformat() if row["last_checked_at"] else None,
+        "last_status": row["last_status"],
+    }
+
+
+@router.get("/settings")
+async def get_settings(workspace_id: UUID, user: AuthenticatedUser = Depends(get_current_user)) -> dict:
+    async with engine.begin() as connection:
+        await set_user_context(connection, user.id)
+        await _workspace(connection, workspace_id)
+        result = await connection.execute(
+            text("SELECT * FROM app.intelligence_watch_settings WHERE workspace_id=:id"),
+            {"id": workspace_id},
+        )
+        row = result.mappings().first()
+    return {"settings": _settings(row) if row else None}
+
+
+@router.put("/settings")
+async def save_settings(
+    payload: WatchSettingsRequest,
+    user: AuthenticatedUser = Depends(require_authenticated_csrf),
+) -> dict:
+    now = datetime.now(UTC)
+    next_check = now if payload.enabled and payload.autonomy_mode == "research" else None
+    async with engine.begin() as connection:
+        await set_user_context(connection, user.id)
+        await _workspace(connection, payload.workspace_id)
+        result = await connection.execute(
+            text("""
+                INSERT INTO app.intelligence_watch_settings
+                (workspace_id, created_by, enabled, topics, regions, languages,
+                 cadence_minutes, autonomy_mode, max_items_per_day, next_check_at,
+                 last_status, updated_at)
+                VALUES (:workspace_id, :user_id, :enabled, CAST(:topics AS JSONB),
+                 CAST(:regions AS JSONB), CAST(:languages AS JSONB), :cadence,
+                 :autonomy, :daily_limit, :next_check, :status, now())
+                ON CONFLICT (workspace_id) DO UPDATE SET
+                  enabled=EXCLUDED.enabled, topics=EXCLUDED.topics, regions=EXCLUDED.regions,
+                  languages=EXCLUDED.languages, cadence_minutes=EXCLUDED.cadence_minutes,
+                  autonomy_mode=EXCLUDED.autonomy_mode, max_items_per_day=EXCLUDED.max_items_per_day,
+                  next_check_at=EXCLUDED.next_check_at,
+                  last_status=CASE WHEN EXCLUDED.enabled THEN 'idle' ELSE 'paused' END,
+                  last_error_code=NULL, updated_at=now()
+                RETURNING *
+            """),
+            {
+                "workspace_id": payload.workspace_id, "user_id": user.id,
+                "enabled": payload.enabled, "topics": __import__("json").dumps(payload.topics),
+                "regions": __import__("json").dumps(payload.regions),
+                "languages": __import__("json").dumps(payload.languages),
+                "cadence": payload.cadence_minutes, "autonomy": payload.autonomy_mode,
+                "daily_limit": payload.max_items_per_day, "next_check": next_check,
+                "status": "idle" if payload.enabled else "paused",
+            },
+        )
+        row = result.mappings().one()
+    return {"settings": _settings(row)}
+
+
+@router.post("/scan", status_code=202)
+async def request_scan(
+    workspace_id: UUID,
+    user: AuthenticatedUser = Depends(require_authenticated_csrf),
+) -> dict:
+    async with engine.begin() as connection:
+        await set_user_context(connection, user.id)
+        await _workspace(connection, workspace_id)
+        result = await connection.execute(
+            text("SELECT topics, enabled FROM app.intelligence_watch_settings WHERE workspace_id=:id"),
+            {"id": workspace_id},
+        )
+        row = result.mappings().first()
+        if not row or not row["topics"]:
+            raise HTTPException(status_code=409, detail="Add at least one topic before starting a scan.")
+        run_id = uuid4()
+        await connection.execute(
+            text("""
+                INSERT INTO app.intelligence_runs
+                (id, workspace_id, created_by, trigger_type, status)
+                VALUES (:id, :workspace_id, :user_id, 'manual', 'queued')
+            """),
+            {"id": run_id, "workspace_id": workspace_id, "user_id": user.id},
+        )
+    from app.tasks import scan_workspace_task
+    scan_workspace_task.delay(str(run_id), str(workspace_id), str(user.id), "manual")
+    return {"run_id": str(run_id), "status": "queued"}
+
+
+@router.get("/items")
+async def list_items(
+    workspace_id: UUID,
+    limit: int = 30,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> dict:
+    if limit < 1 or limit > 50:
+        raise HTTPException(status_code=422, detail="Limit must be between 1 and 50.")
+    async with engine.begin() as connection:
+        await set_user_context(connection, user.id)
+        await _workspace(connection, workspace_id)
+        result = await connection.execute(
+            text("""
+                SELECT i.id, i.title, i.topic, i.source_count, i.evidence_status,
+                       i.relevance_score, i.workflow_state, i.first_seen_at, i.last_seen_at,
+                       p.display_name AS provider_name,
+                       (SELECT jsonb_agg(jsonb_build_object(
+                           'title', e.title, 'url', e.article_url, 'domain', e.source_domain,
+                           'indexed_at', e.indexed_at
+                       ) ORDER BY e.last_seen_at DESC)
+                        FROM app.intelligence_evidence e
+                        WHERE e.item_id=i.id AND e.workspace_id=i.workspace_id) AS evidence
+                FROM app.intelligence_items i
+                JOIN app.intelligence_source_providers p ON p.provider_key=i.source_provider
+                WHERE i.workspace_id=:workspace_id AND i.workflow_state <> 'dismissed'
+                ORDER BY i.last_seen_at DESC LIMIT :limit
+            """),
+            {"workspace_id": workspace_id, "limit": limit},
+        )
+        rows = result.mappings().all()
+    return {"items": [{
+        "id": str(row["id"]), "title": row["title"], "topic": row["topic"],
+        "source_count": row["source_count"], "evidence_status": row["evidence_status"],
+        "relevance_score": row["relevance_score"], "workflow_state": row["workflow_state"],
+        "first_seen_at": row["first_seen_at"].isoformat(),
+        "last_seen_at": row["last_seen_at"].isoformat(),
+        "provider_name": row["provider_name"], "evidence": row["evidence"] or [],
+    } for row in rows]}
+
+
+@router.patch("/items/{item_id}")
+async def update_item(
+    item_id: UUID,
+    workspace_id: UUID,
+    state: Literal["saved", "dismissed"],
+    user: AuthenticatedUser = Depends(require_authenticated_csrf),
+) -> dict:
+    async with engine.begin() as connection:
+        await set_user_context(connection, user.id)
+        await _workspace(connection, workspace_id)
+        result = await connection.execute(
+            text("""
+                UPDATE app.intelligence_items SET workflow_state=:state, updated_at=now()
+                WHERE id=:id AND workspace_id=:workspace_id RETURNING id
+            """),
+            {"id": item_id, "workspace_id": workspace_id, "state": state},
+        )
+        if result.scalar_one_or_none() is None:
+            raise HTTPException(status_code=404, detail="Intelligence item not found.")
+    return {"success": True, "state": state}
+
+
+@router.get("/runs")
+async def list_runs(
+    workspace_id: UUID,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> dict:
+    async with engine.begin() as connection:
+        await set_user_context(connection, user.id)
+        await _workspace(connection, workspace_id)
+        result = await connection.execute(
+            text("""
+                SELECT id, trigger_type, status, topics_checked, articles_seen, new_items,
+                       error_code, started_at, completed_at
+                FROM app.intelligence_runs WHERE workspace_id=:id
+                ORDER BY started_at DESC LIMIT 10
+            """),
+            {"id": workspace_id},
+        )
+        rows = result.mappings().all()
+    return {"runs": [{
+        "id": str(row["id"]), "trigger_type": row["trigger_type"], "status": row["status"],
+        "topics_checked": row["topics_checked"], "articles_seen": row["articles_seen"],
+        "new_items": row["new_items"], "error_code": row["error_code"],
+        "started_at": row["started_at"].isoformat(),
+        "completed_at": row["completed_at"].isoformat() if row["completed_at"] else None,
+    } for row in rows]}
