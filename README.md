@@ -69,11 +69,12 @@ docker compose up --build
 - Redis-backed authentication rate limiting.
 - Organisation and workspace creation for individual creators, businesses and agencies.
 - Workspace-scoped content brief capture.
+- Private workspace brand memory profiles for brand identity, tone guidance, visual direction and preferred content languages.
 - Voice-to-text capture using the browser speech service when available, with English, Sinhala and Tamil language choices.
 - Raw audio is not uploaded to or stored by Creator OS in this implementation. Browser speech-recognition providers may process audio; the user is shown a consent notice before starting.
 - Background worker scaffold.
 
-A saved idea is a content brief only. AI generation, image/video creation, object storage, billing, privacy export/deletion workflows and Facebook publishing are not yet connected. No social account is connected and no post is automatically published.
+A saved idea is a content brief only. Brand memory is stored privately per workspace but is not yet connected to AI generation. AI generation, image/video creation, object storage, billing, privacy export/deletion workflows and Facebook publishing are not yet connected. No social account is connected and no post is automatically published.
 
 ## Database and security
 
