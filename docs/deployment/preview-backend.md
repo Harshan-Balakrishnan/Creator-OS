@@ -49,6 +49,7 @@ Never put database passwords, Redis URLs, API secrets or service credentials in 
 | OPENAI_API_KEY | Server-side OpenAI project service-account key; never a NEXT_PUBLIC variable |
 | OPENAI_MODEL | gpt-6.1-terra (change only after quality and cost evaluation) |
 | AI_DAILY_GENERATION_LIMIT | 10 per workspace per UTC day by default |
+| AI_USER_DAILY_GENERATION_LIMIT | 20 per user per UTC day by default |
 | AI_MAX_OUTPUT_TOKENS | 2200 by default; adjust with measured draft quality and spend |
 
 Use separate, strong credentials for the database owner and restricted application role. Keep all secrets in the hosting provider's encrypted environment settings. Do not commit them to GitHub or paste them into chat.
