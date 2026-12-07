@@ -27,12 +27,12 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
         with psycopg.connect(database_url) as connection:
             connection.execute("SELECT set_config('app.user_id', %s, true)", (user_id,))
             watch = connection.execute(
-                "SELECT topics,languages,max_items_per_day,enabled FROM app.intelligence_watch_settings WHERE workspace_id=%s",
+                "SELECT topics,regions,languages,max_items_per_day,enabled FROM app.intelligence_watch_settings WHERE workspace_id=%s",
                 (workspace_id,),
             ).fetchone()
-            if not watch or not watch[3] or not watch[0]:
+            if not watch or not watch[4] or not watch[0]:
                 raise RuntimeError("watch_paused")
-            topics, languages, daily_limit, _ = watch
+            topics, regions, languages, daily_limit, _ = watch
             count = connection.execute(
                 "SELECT count(*) FROM app.intelligence_items WHERE workspace_id=%s AND first_seen_at >= date_trunc('day',now())",
                 (workspace_id,),
