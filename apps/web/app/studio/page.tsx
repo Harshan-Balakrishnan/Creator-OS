@@ -17,6 +17,13 @@ type Workspace = {
   timezone: string;
 };
 type User = { id: string; email: string; display_name: string | null };
+type BrandProfile = {
+  brand_name: string;
+  description: string | null;
+  tone_of_voice: Record<string, string>;
+  visual_identity: Record<string, string>;
+  preferred_languages: Language[];
+};
 
 export default function StudioPage() {
   const router = useRouter();
@@ -33,6 +40,15 @@ export default function StudioPage() {
   const [savingWorkspace, setSavingWorkspace] = useState(false);
   const [savingIdea, setSavingIdea] = useState(false);
   const [success, setSuccess] = useState("");
+  const [brandName, setBrandName] = useState("");
+  const [brandDescription, setBrandDescription] = useState("");
+  const [brandTone, setBrandTone] = useState("");
+  const [brandAvoid, setBrandAvoid] = useState("");
+  const [brandVisual, setBrandVisual] = useState("");
+  const [brandLanguages, setBrandLanguages] = useState<Language[]>(["en"]);
+  const [brandLoading, setBrandLoading] = useState(false);
+  const [savingBrand, setSavingBrand] = useState(false);
+  const [brandMessage, setBrandMessage] = useState("");
 
   useEffect(() => {
     async function load() {
@@ -53,6 +69,68 @@ export default function StudioPage() {
     }
     void load();
   }, [router]);
+
+  useEffect(() => {
+    if (!selectedWorkspace) return;
+    let active = true;
+    setBrandLoading(true);
+    setBrandMessage("");
+    apiRequest<{ profile: BrandProfile | null }>(`/workspaces/${selectedWorkspace}/brand-profile`)
+      .then(({ profile }) => {
+        if (!active) return;
+        setBrandName(profile?.brand_name || workspaces.find((item) => item.id === selectedWorkspace)?.name || "");
+        setBrandDescription(profile?.description || "");
+        setBrandTone(profile?.tone_of_voice.voice || "");
+        setBrandAvoid(profile?.tone_of_voice.avoid || "");
+        setBrandVisual(profile?.visual_identity.guidance || "");
+        setBrandLanguages(profile?.preferred_languages || [language]);
+      })
+      .catch((err: unknown) => {
+        if (active) setBrandMessage(err instanceof Error ? err.message : "Brand memory could not be loaded.");
+      })
+      .finally(() => {
+        if (active) setBrandLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedWorkspace, workspaces, language]);
+
+  async function saveBrandProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedWorkspace) return;
+    setBrandMessage("");
+    setSavingBrand(true);
+    const toneOfVoice = Object.fromEntries(
+      Object.entries({ voice: brandTone.trim(), avoid: brandAvoid.trim() }).filter(([, value]) => value),
+    );
+    const visualIdentity = brandVisual.trim() ? { guidance: brandVisual.trim() } : {};
+    try {
+      await apiRequest(`/workspaces/${selectedWorkspace}/brand-profile`, {
+        method: "PUT",
+        body: JSON.stringify({
+          brand_name: brandName,
+          description: brandDescription,
+          tone_of_voice: toneOfVoice,
+          visual_identity: visualIdentity,
+          preferred_languages: brandLanguages,
+        }),
+      });
+      setBrandMessage("Your private brand memory has been saved.");
+    } catch (err) {
+      setBrandMessage(err instanceof Error ? err.message : "Brand memory could not be saved.");
+    } finally {
+      setSavingBrand(false);
+    }
+  }
+
+  function toggleBrandLanguage(value: Language, checked: boolean) {
+    setBrandLanguages((current) => {
+      if (checked) return current.includes(value) ? current : [...current, value];
+      if (current.length === 1) return current;
+      return current.filter((item) => item !== value);
+    });
+  }
 
   async function createWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -124,6 +202,7 @@ export default function StudioPage() {
         <div className="workspace-chip"><span className="workspace-chip__dot" /> PRIVATE WORKSPACE</div>
         <nav className="studio-nav" aria-label="Studio navigation">
           <a className="studio-nav__item studio-nav__item--active" href="#overview"><LayoutDashboard size={18} /> Overview</a>
+          <a className="studio-nav__item" href="#brand-memory"><ShieldCheck size={18} /> Brand memory</a>
           <a className="studio-nav__item" href="#create"><Sparkles size={18} /> Create content</a>
         </nav>
         <div className="sidebar-bottom">
@@ -181,6 +260,66 @@ export default function StudioPage() {
                 <p>No marketing jargon. No need to write perfect English. Just tell us what you have in mind.</p>
               </div>
               <div className="banner-art"><div className="banner-ring banner-ring--one" /><div className="banner-ring banner-ring--two" /><div className="banner-star"><Sparkles size={27} /></div></div>
+            </section>
+
+            <section className="create-card" id="brand-memory">
+              <div className="create-card__heading">
+                <div><span className="eyebrow">YOUR BRAND MEMORY</span><h2>Teach Creator OS about your brand</h2></div>
+                <span className="step-pill">PRIVATE SETTINGS</span>
+              </div>
+              <p className="brand-memory-intro">
+                Save your preferred voice, words to avoid and visual direction. These settings stay in your workspace and can guide future AI drafts when generation is enabled.
+              </p>
+              {brandLoading ? (
+                <p className="inline-message" role="status">Loading your saved brand memory…</p>
+              ) : (
+                <form onSubmit={saveBrandProfile} className="form-stack">
+                  <label>Brand or creator name
+                    <input value={brandName} onChange={(event) => setBrandName(event.target.value)} minLength={2} maxLength={120} required />
+                  </label>
+                  <label>What do you do? (optional)
+                    <textarea className="brand-textarea" value={brandDescription} onChange={(event) => setBrandDescription(event.target.value)} rows={3} maxLength={2000} placeholder="Describe your page, business, audience or the value you provide." />
+                  </label>
+                  <div className="field-row">
+                    <label>How should your content sound?
+                      <textarea className="brand-textarea" value={brandTone} onChange={(event) => setBrandTone(event.target.value)} rows={3} maxLength={500} placeholder="Friendly, simple, confident, funny, educational…" />
+                    </label>
+                    <label>What should it avoid?
+                      <textarea className="brand-textarea" value={brandAvoid} onChange={(event) => setBrandAvoid(event.target.value)} rows={3} maxLength={500} placeholder="False promises, aggressive sales language, jargon…" />
+                    </label>
+                  </div>
+                  <label>Visual direction (optional)
+                    <textarea className="brand-textarea" value={brandVisual} onChange={(event) => setBrandVisual(event.target.value)} rows={2} maxLength={500} placeholder="Colours, photography style, design preferences…" />
+                  </label>
+                  <div className="brand-language-group">
+                    <span className="brand-language-title">Languages you want to create in</span>
+                    <div className="brand-language-options">
+                      {([
+                        ["en", "English"],
+                        ["si", "සිංහල"],
+                        ["ta", "தமிழ்"],
+                      ] as const).map(([value, label]) => (
+                        <label key={value}>
+                          <input
+                            type="checkbox"
+                            checked={brandLanguages.includes(value)}
+                            onChange={(event) => toggleBrandLanguage(value, event.target.checked)}
+                            disabled={brandLanguages.length === 1 && brandLanguages.includes(value)}
+                          />
+                          {label}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  {brandMessage && <p className="inline-message" role="status">{brandMessage}</p>}
+                  <div className="create-card__footer">
+                    <span><ShieldCheck size={16} /> Your brand memory is private to this workspace.</span>
+                    <button className="button" type="submit" disabled={savingBrand || brandName.trim().length < 2}>
+                      {savingBrand ? "Saving brand memory…" : "Save brand memory"} <CheckCircle2 size={17} />
+                    </button>
+                  </div>
+                </form>
+              )}
             </section>
 
             <section className="create-card" id="create">
