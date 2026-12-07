@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, CircleUserRound, LayoutDashboard, LogOut, Plus, ShieldCheck, Sparkles } from "lucide-react";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { VoiceComposer } from "@/components/voice-composer";
@@ -71,8 +71,13 @@ export default function StudioPage() {
         setUser(me.user);
         setWorkspaces(result.workspaces);
         if (result.workspaces.length) {
-          setSelectedWorkspace(result.workspaces[0].id);
-          setLanguage(result.workspaces[0].default_language);
+          const initialWorkspace = result.workspaces[0];
+          setSelectedWorkspace(initialWorkspace.id);
+          setLanguage(initialWorkspace.default_language);
+          await Promise.all([
+            refreshBriefs(initialWorkspace.id),
+            loadBrandProfile(initialWorkspace.id, result.workspaces),
+          ]);
         }
       } catch {
         router.replace("/login");
@@ -83,7 +88,7 @@ export default function StudioPage() {
     void load();
   }, [router]);
 
-  const refreshBriefs = useCallback(async (workspaceId: string) => {
+  async function refreshBriefs(workspaceId: string) {
     setLoadingBriefs(true);
     setBriefError("");
     try {
@@ -96,41 +101,38 @@ export default function StudioPage() {
     } finally {
       setLoadingBriefs(false);
     }
-  }, []);
+  }
 
-  useEffect(() => {
-    if (!selectedWorkspace) {
-      setBriefs([]);
-      return;
-    }
-    void refreshBriefs(selectedWorkspace);
-  }, [selectedWorkspace, refreshBriefs]);
-
-  useEffect(() => {
-    if (!selectedWorkspace) return;
-    let active = true;
+  async function loadBrandProfile(workspaceId: string, availableWorkspaces: Workspace[]) {
     setBrandLoading(true);
     setBrandMessage("");
-    apiRequest<{ profile: BrandProfile | null }>(`/workspaces/${selectedWorkspace}/brand-profile`)
-      .then(({ profile }) => {
-        if (!active) return;
-        setBrandName(profile?.brand_name || workspaces.find((item) => item.id === selectedWorkspace)?.name || "");
-        setBrandDescription(profile?.description || "");
-        setBrandTone(profile?.tone_of_voice.voice || "");
-        setBrandAvoid(profile?.tone_of_voice.avoid || "");
-        setBrandVisual(profile?.visual_identity.guidance || "");
-        setBrandLanguages(profile?.preferred_languages || [workspaces.find((item) => item.id === selectedWorkspace)?.default_language || "en"]);
-      })
-      .catch((err: unknown) => {
-        if (active) setBrandMessage(err instanceof Error ? err.message : "Brand memory could not be loaded.");
-      })
-      .finally(() => {
-        if (active) setBrandLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [selectedWorkspace, workspaces]);
+    try {
+      const { profile } = await apiRequest<{ profile: BrandProfile | null }>(
+        `/workspaces/${workspaceId}/brand-profile`,
+      );
+      const selected = availableWorkspaces.find((item) => item.id === workspaceId);
+      setBrandName(profile?.brand_name || selected?.name || "");
+      setBrandDescription(profile?.description || "");
+      setBrandTone(profile?.tone_of_voice.voice || "");
+      setBrandAvoid(profile?.tone_of_voice.avoid || "");
+      setBrandVisual(profile?.visual_identity.guidance || "");
+      setBrandLanguages(profile?.preferred_languages || [selected?.default_language || "en"]);
+    } catch (err) {
+      setBrandMessage(err instanceof Error ? err.message : "Brand memory could not be loaded.");
+    } finally {
+      setBrandLoading(false);
+    }
+  }
+
+  async function selectWorkspace(workspaceId: string) {
+    setSelectedWorkspace(workspaceId);
+    const selected = workspaces.find((item) => item.id === workspaceId);
+    if (selected) setLanguage(selected.default_language);
+    await Promise.all([
+      refreshBriefs(workspaceId),
+      loadBrandProfile(workspaceId, workspaces),
+    ]);
+  }
 
   async function saveBrandProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -185,6 +187,10 @@ export default function StudioPage() {
       setWorkspaces([result.workspace]);
       setSelectedWorkspace(result.workspace.id);
       setSuccess("Your private workspace is ready.");
+      await Promise.all([
+        refreshBriefs(result.workspace.id),
+        loadBrandProfile(result.workspace.id, [result.workspace]),
+      ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create your workspace.");
     } finally {
@@ -368,7 +374,7 @@ export default function StudioPage() {
               <form onSubmit={saveIdea} className="form-stack">
                 <div className="field-row field-row--three">
                   <label>Workspace
-                    <select value={selectedWorkspace} onChange={(event) => setSelectedWorkspace(event.target.value)}>
+                    <select value={selectedWorkspace} onChange={(event) => void selectWorkspace(event.target.value)}>
                       {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
                     </select>
                   </label>
