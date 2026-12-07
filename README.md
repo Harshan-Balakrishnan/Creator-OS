@@ -61,6 +61,23 @@ docker compose down -v
 docker compose up --build
 ```
 
+## Cloud development without local Docker storage
+
+If your computer does not have enough disk space for Docker images, you can use GitHub Codespaces to run the development environment on a cloud virtual machine. This repository includes a Codespaces development-container configuration with Docker support and private forwarded ports for Studio and the API.
+
+1. Open the repository on GitHub and switch to the `feature/application-foundation-v1` branch.
+2. Select **Code → Codespaces → Create codespace on feature/application-foundation-v1**.
+3. Check the payer and machine details shown by GitHub before creating the Codespace.
+4. When the browser-based VS Code environment opens, open its terminal and run:
+   ```bash
+   docker compose up --build -d
+   ```
+5. Open the forwarded **Creator OS Studio** port (3000). The API is on forwarded port 8000.
+
+To stop the application without deleting its database volume, run `docker compose down`. Then stop the Codespace from GitHub when you are finished so it does not keep consuming active compute time.
+
+**Cost and data notice:** Codespaces runs on GitHub-hosted compute and storage. Personal accounts have plan-specific included quotas; usage beyond the included quota can require a payment method and spending limit. Review the payer shown in the creation dialog and your [GitHub Codespaces usage](https://github.com/settings/billing) before starting. A Codespace stores a copy of the repository and its development data remotely. Do not place production customer data or production secrets in this development environment.
+
 ## Current application scope
 
 - Account registration and sign-in with Argon2id password hashing.
