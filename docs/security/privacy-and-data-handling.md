@@ -12,6 +12,7 @@ Creator OS is designed around data minimisation, workspace isolation, explicit c
 - SHA-256 hash of the CSRF token.
 - Workspace, organisation and membership information.
 - Content brief objective, topic, content format, platform and language when the user explicitly saves an idea.
+- Workspace brand profile details explicitly entered by a workspace member: brand name, description, tone guidance, visual direction and preferred content languages.
 - Session creation, expiry, last-seen and revocation timestamps.
 
 The application does not currently store raw microphone audio.
@@ -48,6 +49,10 @@ Email verification, password recovery, MFA, session-management UI and suspicious
 - PostgreSQL integration tests create two separate users and verify that one cannot read or write the other's workspace content.
 
 RLS does not replace API authorisation, secure database credentials, parameterised SQL, or independent security review.
+
+## Brand memory
+
+Brand memory is stored in the workspace's PostgreSQL records and protected by workspace row-level security. One profile is allowed per workspace. It is not sent to an AI provider in the current implementation because no AI provider is connected. Future AI features must disclose what profile fields are sent, to which provider and for what purpose, and must retain the user's approval control.
 
 ## Third-party processing
 
