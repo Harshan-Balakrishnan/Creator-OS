@@ -35,7 +35,6 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Organisation and workspace creation for individual creators, businesses and agencies.
 - Workspace-scoped content brief creation and private brief listing.
 - Workspace brand memory API to create, read and update brand identity, description, tone guidance, words to avoid, visual direction and preferred languages.
-- Workspace brand memory API to create, read and update brand identity, description, tone guidance, words to avoid, visual direction and preferred languages.
 - Celery worker scaffold.
 
 ### Web application
@@ -45,7 +44,6 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Responsive workspace onboarding and content starter.
 - Private brand memory editor in Studio for each workspace, including English, Sinhala and Tamil preferences.
 - Saved ideas library with platform and content-format selection.
-- Private brand memory editor in Studio for each workspace, including English, Sinhala and Tamil preferences.
 - Voice-to-text input using browser speech recognition where supported.
 - Initial voice language choices: English, Sinhala and Tamil.
 - Explicit notice before microphone use. Browser speech providers may process audio; raw audio is not uploaded to Creator OS by this implementation.
@@ -86,4 +84,4 @@ The product now captures structured brand memory and keeps saved ideas visible i
 
 ## Safety and release status
 
-No real social account has been connected, no post has been published and no production infrastructure has been provisioned. Facebook publishing remains disabled. Do not treat this branch as production-ready until the pending HTTP integration rerun succeeds and the remaining security, privacy, operations and product requirements are completed.
+No real social account has been connected, no post has been published and no production infrastructure has been provisioned. Facebook publishing remains disabled. Do not treat this branch as production-ready until the remaining security, privacy, operations and product requirements are completed.
