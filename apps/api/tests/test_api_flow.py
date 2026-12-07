@@ -3,7 +3,10 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
+from app import content as content_module
+from app.ai_provider import AIGenerationResult, GeneratedDraft
 from app.main import app
 
 RUN_API_INTEGRATION = os.getenv("RUN_API_INTEGRATION") == "1"
@@ -13,7 +16,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def test_register_workspace_create_brief_and_logout() -> None:
+def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPatch) -> None:
     email = f"creator-{uuid4().hex}@example.com"
     password = "Test-strong-password-2026!"
 
@@ -119,6 +122,56 @@ def test_register_workspace_create_brief_and_logout() -> None:
         )
         assert brief_response.status_code == 201
         assert brief_response.json()["brief"]["status"] == "draft"
+        brief_id = brief_response.json()["brief"]["id"]
+
+        async def fake_generate_content_draft(**kwargs):
+            return AIGenerationResult(
+                draft=GeneratedDraft(
+                    title="A thoughtful community launch",
+                    hook="Something useful is coming to our community.",
+                    caption="We are preparing something new for our community.",
+                    body="More details will be shared soon.",
+                    call_to_action="Follow this page for the announcement.",
+                    hashtags=["#Community"],
+                    script="",
+                    carousel_slides=[],
+                    alternative_hooks=["A new chapter is nearly here."],
+                    fact_check_notes=[],
+                    creative_direction="Warm and authentic product photography.",
+                ),
+                response_id="resp_test_creator_os",
+                model=kwargs["model"],
+                input_tokens=120,
+                output_tokens=240,
+            )
+
+        monkeypatch.setattr(content_module.settings, "openai_api_key", SecretStr("test-key"))
+        monkeypatch.setattr(content_module.settings, "ai_daily_generation_limit", 1)
+        monkeypatch.setattr(content_module, "generate_content_draft", fake_generate_content_draft)
+
+        generation_response = client.post(
+            f"/api/v1/content/briefs/{brief_id}/generate",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+        )
+        assert generation_response.status_code == 201, generation_response.text
+        assert generation_response.json()["item"]["status"] == "draft"
+        assert generation_response.json()["usage"]["requests_remaining_today"] == 0
+
+        generated_items = client.get(
+            f"/api/v1/content/items?workspace_id={workspace_id}"
+        )
+        assert generated_items.status_code == 200
+        assert len(generated_items.json()["items"]) == 1
+        assert generated_items.json()["items"][0]["caption"] == (
+            "We are preparing something new for our community."
+        )
+        assert generated_items.json()["items"][0]["metadata"]["generation"]["provider"] == "openai"
+
+        quota_response = client.post(
+            f"/api/v1/content/briefs/{brief_id}/generate",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+        )
+        assert quota_response.status_code == 429
 
         brief_list_response = client.get(
             f"/api/v1/content/briefs?workspace_id={workspace_id}"
