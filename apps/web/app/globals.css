@@ -147,6 +147,23 @@ h1, h2, h3 { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSyste
 .create-card h2, .setup-card h2 { margin: 9px 0 0; font-size: 23px; }
 .step-pill { padding: 8px 10px; border-radius: 8px; color: var(--green); background: #eef7f1; font-size: 9px; font-weight: 800; letter-spacing: .1em; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+
+.field-row--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.saved-ideas-list { display: grid; gap: 10px; }
+.saved-idea {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 15px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fcfdfc;
+}
+.saved-idea__main { min-width: 0; }
+.saved-idea__main h3 {
+  margin: 0; overflow-wrap: anywhere; color: var(--ink); font-size: 13px; letter-spacing: -.015em;
+}
+.saved-idea__main p { margin: 6px 0 0; color: var(--muted); font-size: 10px; text-transform: capitalize; }
+.saved-idea__status {
+  flex: 0 0 auto; padding: 6px 9px; border-radius: 8px; color: var(--green);
+  background: #eef7f1; font-size: 9px; font-weight: 800; text-transform: uppercase;
+}
+
 .voice-composer { padding: 20px; border: 1px solid #dfe9e3; border-radius: 15px; background: #fbfdfb; }
 .voice-composer__top { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 13px; }
 .voice-composer h3 { margin: 6px 0 0; font-size: 16px; }
