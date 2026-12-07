@@ -110,12 +110,16 @@ async def require_authenticated_csrf(
 
 
 @router.get("/csrf")
-async def csrf_bootstrap(response: Response) -> dict[str, str]:
+async def csrf_bootstrap(request: Request, response: Response) -> dict[str, str]:
+    existing_token = request.cookies.get(CSRF_COOKIE)
+    if existing_token:
+        return {"csrf_token": existing_token}
+
     token = new_secret()
     response.set_cookie(
         CSRF_COOKIE,
         token,
-        max_age=60 * 60,
+        max_age=settings.session_ttl_hours * 60 * 60,
         secure=settings.cookie_secure,
         httponly=False,
         samesite="lax",
@@ -176,7 +180,8 @@ async def register(
             "email": user["email"],
             "display_name": user["display_name"],
             "status": user["status"],
-        }
+        },
+        "csrf_token": csrf_token,
     }
 
 
@@ -229,7 +234,8 @@ async def login(
             "email": user["email"],
             "display_name": user["display_name"],
             "status": user["status"],
-        }
+        },
+        "csrf_token": csrf_token,
     }
 
 
