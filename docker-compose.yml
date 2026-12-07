@@ -67,7 +67,7 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--loglevel=INFO"]
+    command: ["celery", "-A", "app.celery_app.celery_app", "worker", "--beat", "--loglevel=INFO"]
     environment:
       APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: postgresql+psycopg://creator_os_app:${CREATOR_OS_APP_PASSWORD:-creator_os_app_dev_only}@db:5432/${POSTGRES_DB:-creator_os}
