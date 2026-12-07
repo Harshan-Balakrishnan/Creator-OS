@@ -12,9 +12,6 @@ from app.db import engine, set_user_context
 
 router = APIRouter(prefix="/api/v1/intelligence", tags=["global intelligence"])
 
-LANGUAGES = {"en", "si", "ta"}
-
-
 class WatchSettingsRequest(BaseModel):
     workspace_id: UUID
     enabled: bool = False
@@ -114,8 +111,8 @@ async def save_settings(
             {
                 "workspace_id": payload.workspace_id, "user_id": user.id,
                 "enabled": payload.enabled, "topics": json.dumps(payload.topics),
-                "regions": __import__("json").dumps(payload.regions),
-                "languages": __import__("json").dumps(payload.languages),
+                "regions": json.dumps(payload.regions),
+                "languages": json.dumps(payload.languages),
                 "cadence": payload.cadence_minutes, "autonomy": payload.autonomy_mode,
                 "daily_limit": payload.max_items_per_day, "next_check": next_check,
                 "status": "idle" if payload.enabled else "paused",
