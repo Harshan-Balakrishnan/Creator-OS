@@ -29,6 +29,7 @@ Set these values in the Vercel Preview environment only after the API host exist
 | --- | --- |
 | NEXT_PUBLIC_API_BASE_URL | /api/backend/api/v1 |
 | CREATOR_OS_API_ORIGIN | The HTTPS origin of the API service, without a path |
+| NEXT_PUBLIC_BACKEND_CONNECTED | Set to true only after API, PostgreSQL, Redis/worker and end-to-end auth smoke tests pass |
 
 The frontend uses a same-origin Next.js proxy. It forwards only the required request headers and rewrites API cookie paths to the first-party /api/backend route. This avoids exposing the API host to browser JavaScript and avoids relying on third-party cookies for the preview.
 
