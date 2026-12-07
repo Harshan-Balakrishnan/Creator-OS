@@ -74,10 +74,21 @@ export default function StudioPage() {
           const initialWorkspace = result.workspaces[0];
           setSelectedWorkspace(initialWorkspace.id);
           setLanguage(initialWorkspace.default_language);
-          await Promise.all([
-            refreshBriefs(initialWorkspace.id),
-            loadBrandProfile(initialWorkspace.id, result.workspaces),
+          const [briefResult, brandResult] = await Promise.all([
+            apiRequest<{ briefs: Brief[] }>(
+              `/content/briefs?workspace_id=${initialWorkspace.id}&limit=25`,
+            ),
+            apiRequest<{ profile: BrandProfile | null }>(
+              `/workspaces/${initialWorkspace.id}/brand-profile`,
+            ),
           ]);
+          setBriefs(briefResult.briefs);
+          setBrandName(brandResult.profile?.brand_name || initialWorkspace.name);
+          setBrandDescription(brandResult.profile?.description || "");
+          setBrandTone(brandResult.profile?.tone_of_voice.voice || "");
+          setBrandAvoid(brandResult.profile?.tone_of_voice.avoid || "");
+          setBrandVisual(brandResult.profile?.visual_identity.guidance || "");
+          setBrandLanguages(brandResult.profile?.preferred_languages || [initialWorkspace.default_language]);
         }
       } catch {
         router.replace("/login");
