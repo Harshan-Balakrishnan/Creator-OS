@@ -289,6 +289,7 @@ async def generate_brief_draft(
                 detail="This workspace has reached its daily AI draft limit. Please try again after the daily reset.",
             )
 
+    consented_at = datetime.now(UTC).isoformat()
     try:
         generated = await generate_content_draft(
             brief=brief,
@@ -317,7 +318,6 @@ async def generate_brief_draft(
     draft = generated.draft
     item_id = uuid4()
     version_id = uuid4()
-    consented_at = datetime.now(UTC).isoformat()
     generated_at = datetime.now(UTC).isoformat()
     metadata = {
         "generation": {
@@ -326,6 +326,7 @@ async def generate_brief_draft(
             "prompt_version": PROMPT_VERSION,
             "response_id": generated.response_id,
             "consent_recorded_at": consented_at,
+            "consent_notice_version": "openai-draft-v1",
             "generated_at": generated_at,
             "usage": {
                 "input_tokens": generated.input_tokens,
