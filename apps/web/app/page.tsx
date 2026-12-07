@@ -83,7 +83,7 @@ export default function HomePage() {
 
       <section className="hero hero--command">
         <div className="hero-copy">
-          <span className="hero-kicker"><span className="hero-kicker__pulse" /> THE CREATOR OPERATING SYSTEM</span>
+          <span className="hero-kicker"><span className="hero-kicker__pulse" /> PRIVATE PREVIEW · THE CREATOR OPERATING SYSTEM</span>
           <h1>Make room for the ideas <span>only you can bring.</span></h1>
           <p className="hero-lede">
             Your voice, your knowledge, your brand — turned into thoughtful content.
