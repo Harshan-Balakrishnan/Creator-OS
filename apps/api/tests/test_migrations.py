@@ -5,7 +5,10 @@ MIGRATIONS_DIR = Path(__file__).resolve().parents[3] / "database" / "migrations"
 
 def test_migration_sequence_is_contiguous_and_transactional() -> None:
     files = sorted(MIGRATIONS_DIR.glob("*.sql"))
-    assert [path.name[:4] for path in files] == [f"{number:04d}" for number in range(1, 10)]
+    assert files
+    assert [path.name[:4] for path in files] == [
+        f"{number:04d}" for number in range(1, len(files) + 1)
+    ]
 
     for path in files:
         sql = path.read_text(encoding="utf-8").strip().upper()
@@ -38,3 +41,10 @@ def test_migration_runner_extracts_transaction_body_atomically() -> None:
         assert "BEGIN" in str(exc) and "COMMIT" in str(exc)
     else:
         raise AssertionError("Unwrapped migration files must be rejected.")
+
+
+
+def test_brand_memory_profile_is_unique_per_workspace() -> None:
+    sql = (MIGRATIONS_DIR / "0010_brand_memory_profile.sql").read_text(encoding="utf-8")
+    assert "brand_profiles_one_per_workspace" in sql
+    assert "ON app.brand_profiles(workspace_id)" in sql
