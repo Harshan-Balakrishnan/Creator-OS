@@ -33,7 +33,7 @@ Set these values in the Vercel Preview environment only after the API host exist
 
 The frontend uses a same-origin Next.js proxy. It forwards only the required request headers and rewrites API cookie paths to the first-party /api/backend route. This avoids exposing the API host to browser JavaScript and avoids relying on third-party cookies for the preview.
 
-Never put database passwords, Redis URLs, API secrets or service credentials in NEXT_PUBLIC_* variables.
+Never put database passwords, Redis URLs, API secrets or service credentials in NEXT_PUBLIC_* variables. Configure an OpenAI project service-account key in the API host's encrypted secret manager. Set OpenAI project spend alerts and a hard spend limit before enabling customer generation. The frontend must not receive the provider key.
 
 ## API service environment
 
@@ -46,6 +46,10 @@ Never put database passwords, Redis URLs, API secrets or service credentials in 
 | FRONTEND_ORIGINS | Exact HTTPS Vercel preview origin; add any custom app origin separately |
 | SESSION_TTL_HOURS | 168 or a shorter approved value |
 | COOKIE_SECURE | true |
+| OPENAI_API_KEY | Server-side OpenAI project service-account key; never a NEXT_PUBLIC variable |
+| OPENAI_MODEL | gpt-6.1-terra (change only after quality and cost evaluation) |
+| AI_DAILY_GENERATION_LIMIT | 10 per workspace per UTC day by default |
+| AI_MAX_OUTPUT_TOKENS | 2200 by default; adjust with measured draft quality and spend |
 
 Use separate, strong credentials for the database owner and restricted application role. Keep all secrets in the hosting provider's encrypted environment settings. Do not commit them to GitHub or paste them into chat.
 
@@ -61,4 +65,4 @@ Use separate, strong credentials for the database owner and restricted applicati
 
 ## Remaining prerequisites
 
-A backend host plus managed PostgreSQL and Redis are still required. No new paid infrastructure has been created by this change. The connected Vercel project currently has no environment variables, so the backend origin cannot yet be configured.
+A backend host plus managed PostgreSQL and Redis are still required. An OpenAI API key and an approved spend cap are also required before AI drafting can be enabled. No new paid infrastructure has been created by this change. The connected Vercel project currently has no environment variables, so the backend origin cannot yet be configured.
