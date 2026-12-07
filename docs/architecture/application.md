@@ -7,7 +7,7 @@ The initial product is a modular monolith with two deployable interfaces:
 - **Creator OS Studio:** Next.js + TypeScript customer interface.
 - **Creator OS Core:** FastAPI API and Celery worker.
 
-PostgreSQL is the source of truth. Redis supports rate limits and background jobs. Social publishing, AI providers, object storage and billing are separate future integrations.
+PostgreSQL is the source of truth. Redis supports rate limits and background jobs. The first AI text-drafting adapter uses the OpenAI Responses API; image/video generation, social publishing, object storage and billing remain separate future integrations.
 
 ## Current request paths
 
@@ -36,13 +36,17 @@ Production requires HTTPS and `COOKIE_SECURE=true`. The frontend and API should 
 
 The API database role must not own tenant tables and must not have `BYPASSRLS`. The migration role owns schema objects; the application role is separate.
 
-### Content idea capture
+### Content idea capture and AI drafting
 
 1. The user chooses a workspace and content format.
 2. The user types an idea or uses supported browser speech recognition.
 3. The user can review and edit the recognised text.
 4. Only when the user saves the idea does the API store a content brief.
-5. The brief remains a draft. No AI generation or publishing is implied by saving it.
+5. Before AI generation, the user explicitly consents to sending the brief and selected workspace brand profile to OpenAI.
+6. The API checks workspace edit permission, Redis request limits and an atomic workspace daily-generation quota.
+7. The server sends a structured-output request to the OpenAI Responses API with `store=false`; the API key remains server-side.
+8. The validated draft is saved as a new content item and append-only version. Token usage, provider response ID, model and prompt version are recorded.
+9. The draft remains private. The user must review and approve it; no AI-generated content is published or scheduled automatically.
 
 ## Voice interaction boundary
 
