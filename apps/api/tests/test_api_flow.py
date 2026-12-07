@@ -113,6 +113,13 @@ def test_register_workspace_create_brief_and_logout() -> None:
         assert brief_response.status_code == 201
         assert brief_response.json()["brief"]["status"] == "draft"
 
+        brief_list_response = client.get(
+            f"/api/v1/content/briefs?workspace_id={workspace_id}"
+        )
+        assert brief_list_response.status_code == 200
+        assert len(brief_list_response.json()["briefs"]) == 1
+        assert brief_list_response.json()["briefs"][0]["topic"] == "A new product launch for our community"
+
         logout_response = client.post(
             "/api/v1/auth/logout",
             headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
