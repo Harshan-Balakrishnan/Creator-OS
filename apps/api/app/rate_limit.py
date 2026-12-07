@@ -8,6 +8,7 @@ async def enforce_rate_limit(
     scope: str,
     limit: int,
     window_seconds: int,
+    identity: str | None = None,
 ) -> None:
     redis_client = getattr(request.app.state, "redis", None)
     if redis_client is None:
@@ -17,8 +18,9 @@ async def enforce_rate_limit(
         )
 
     client_host = request.client.host if request.client else "unknown"
-    identity = hashlib.sha256(f"{scope}:{client_host}".encode()).hexdigest()
-    key = f"creator-os:rate:{identity}"
+    rate_identity = identity or client_host
+    identity_hash = hashlib.sha256(f"{scope}:{rate_identity}".encode()).hexdigest()
+    key = f"creator-os:rate:{identity_hash}"
 
     try:
         count = await redis_client.incr(key)
