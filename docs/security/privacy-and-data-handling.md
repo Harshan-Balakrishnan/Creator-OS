@@ -52,11 +52,26 @@ RLS does not replace API authorisation, secure database credentials, parameteris
 
 ## Brand memory
 
-Brand memory is stored in the workspace's PostgreSQL records and protected by workspace row-level security. One profile is allowed per workspace. It is not sent to an AI provider in the current implementation because no AI provider is connected. Future AI features must disclose what profile fields are sent, to which provider and for what purpose, and must retain the user's approval control.
+Brand memory is stored in the workspace's PostgreSQL records and protected by workspace row-level security. One profile is allowed per workspace. It is included in an AI drafting request only after the user checks the explicit AI data-sharing consent control and requests a draft.
 
 ## Third-party processing
 
-No AI model provider, image-generation provider, social network or external object-storage provider is connected in the current application foundation. When integrations are added, each must have a documented purpose, data-flow assessment, retention policy, access scope and user-facing disclosure.
+### AI drafting provider
+
+The first text-drafting adapter uses the OpenAI Responses API. When the user explicitly consents and requests a draft, the API sends:
+- The saved content brief (objective, topic, format, platform and language).
+- The selected workspace brand profile (brand name, description, tone guidance, visual direction and preferred languages).
+
+The API request uses `store: false` and structured output. This prevents the response from being stored as application state by the Responses API; it is not a promise of zero provider-side retention. OpenAI's API data controls, abuse-monitoring retention and contractual terms still apply. The application stores the generated draft in the user's workspace so it can be reviewed and edited.
+
+- The OpenAI API key is read only by the server from `OPENAI_API_KEY`; it is never sent to the browser or stored in PostgreSQL.
+- The user must check the consent notice before the generation endpoint is called.
+- Users are told not to submit sensitive personal information in the brief or brand profile.
+- The generated draft remains private and is not published or scheduled.
+- The application records model name, response ID, prompt version and token usage for cost and quality monitoring; it does not store the API key or raw request headers.
+- The provider can process the submitted text under its API policies. Do not claim zero retention or regulatory certification.
+
+Image-generation, video-generation, social-network and external object-storage providers are not connected. Each future integration needs a documented purpose, data-flow assessment, retention policy, access scope and user-facing disclosure.
 
 ## Not yet available
 
