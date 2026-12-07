@@ -33,7 +33,8 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Redis-backed registration and login rate limiting.
 - Session revocation on logout.
 - Organisation and workspace creation for individual creators, businesses and agencies.
-- Workspace-scoped content brief creation.
+- Workspace-scoped content brief creation and private brief listing.
+- Workspace brand memory API to create, read and update brand identity, description, tone guidance, words to avoid, visual direction and preferred languages.
 - Workspace brand memory API to create, read and update brand identity, description, tone guidance, words to avoid, visual direction and preferred languages.
 - Celery worker scaffold.
 
@@ -42,6 +43,8 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Next.js + TypeScript Creator OS Studio.
 - Landing, registration and sign-in pages.
 - Responsive workspace onboarding and content starter.
+- Private brand memory editor in Studio for each workspace, including English, Sinhala and Tamil preferences.
+- Saved ideas library with platform and content-format selection.
 - Private brand memory editor in Studio for each workspace, including English, Sinhala and Tamil preferences.
 - Voice-to-text input using browser speech recognition where supported.
 - Initial voice language choices: English, Sinhala and Tamil.
@@ -65,6 +68,10 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - The first HTTP test attempt exposed a FastAPI/OpenTelemetry logger incompatibility; pinning the compatible OpenTelemetry API range resolved it.
 - The full Docker Compose build-and-smoke test passed: PostgreSQL initialisation and migrations completed, the API readiness endpoint responded and the Next.js Studio served its landing page.
 - A local first-run issue exposed a missing Python `packaging` dependency in Celery's Redis transport. The dependency is now explicit, and CI verifies both the Redis transport import and that the worker service is running.
+
+## Current Creator Brain groundwork
+
+The product now captures structured brand memory and keeps saved ideas visible in a workspace-scoped library. These are inputs for future AI planning and drafting. No model provider is connected yet; no customer brand profile or idea is sent to an external AI service by the current application.
 
 ## Not implemented yet
 
