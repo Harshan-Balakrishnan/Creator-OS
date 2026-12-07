@@ -132,11 +132,18 @@ def build_generation_prompt(brief: dict[str, Any], brand_profile: dict[str, Any]
 
 
 def extract_output_text(payload: dict[str, Any]) -> str:
+    output = payload.get("output")
+    if not isinstance(output, list):
+        raise AIProviderError("empty_response")
+
     parts: list[str] = []
-    for item in payload.get("output", []):
+    for item in output:
         if not isinstance(item, dict) or item.get("type") != "message":
             continue
-        for content in item.get("content", []):
+        content_items = item.get("content", [])
+        if not isinstance(content_items, list):
+            continue
+        for content in content_items:
             if not isinstance(content, dict):
                 continue
             if content.get("type") == "refusal":
@@ -210,6 +217,8 @@ async def generate_content_draft(
     except ValueError as exc:
         raise AIProviderError("invalid_provider_response") from exc
 
+    if not isinstance(payload, dict):
+        raise AIProviderError("invalid_provider_response")
     if payload.get("status") not in (None, "completed"):
         raise AIProviderError("incomplete_response")
 
@@ -220,10 +229,19 @@ async def generate_content_draft(
         raise AIProviderError("invalid_structured_output") from exc
 
     usage = payload.get("usage") or {}
+    if not isinstance(usage, dict):
+        usage = {}
+    try:
+        input_tokens = max(int(usage.get("input_tokens") or 0), 0)
+        output_tokens = max(int(usage.get("output_tokens") or 0), 0)
+    except (TypeError, ValueError):
+        input_tokens = 0
+        output_tokens = 0
+
     return AIGenerationResult(
         draft=draft,
         response_id=str(payload.get("id") or ""),
         model=model,
-        input_tokens=max(int(usage.get("input_tokens") or 0), 0),
-        output_tokens=max(int(usage.get("output_tokens") or 0), 0),
+        input_tokens=input_tokens,
+        output_tokens=output_tokens,
     )
