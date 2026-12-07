@@ -6,6 +6,7 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 
 from app.auth import router as auth_router
+from app.brand_profiles import router as brand_profiles_router
 from app.config import get_settings
 from app.content import router as content_router
 from app.db import engine
@@ -42,6 +43,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(workspaces_router)
 app.include_router(content_router)
+app.include_router(brand_profiles_router)
 
 
 @app.get("/health/live", tags=["health"])
