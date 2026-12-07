@@ -78,6 +78,13 @@ def test_register_workspace_create_brief_and_logout() -> None:
         assert brand_save.status_code == 200, brand_save.text
         assert brand_save.json()["profile"]["brand_name"] == "Test Creator Studio"
 
+        invalid_brand = client.put(
+            f"/api/v1/workspaces/{workspace_id}/brand-profile",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={**brand_payload, "preferred_languages": ["en", "en"]},
+        )
+        assert invalid_brand.status_code == 422
+
         brand_read = client.get(f"/api/v1/workspaces/{workspace_id}/brand-profile")
         assert brand_read.status_code == 200
         assert brand_read.json()["profile"]["tone_of_voice"]["personality"] == "Warm, clear and helpful"
