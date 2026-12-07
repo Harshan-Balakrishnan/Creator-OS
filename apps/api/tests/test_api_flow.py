@@ -58,6 +58,42 @@ def test_register_workspace_create_brief_and_logout() -> None:
         assert workspace_response.status_code == 201
         workspace_id = workspace_response.json()["workspace"]["id"]
 
+        brand_payload = {
+            "brand_name": "Test Creator Studio",
+            "description": "A friendly local creative business.",
+            "tone_of_voice": {
+                "personality": "Warm, clear and helpful",
+                "avoid": "Pressure tactics and exaggerated claims",
+            },
+            "visual_identity": {
+                "palette": "Forest green and warm cream",
+            },
+            "preferred_languages": ["en", "si", "ta"],
+        }
+        brand_save = client.put(
+            f"/api/v1/workspaces/{workspace_id}/brand-profile",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json=brand_payload,
+        )
+        assert brand_save.status_code == 200, brand_save.text
+        assert brand_save.json()["profile"]["brand_name"] == "Test Creator Studio"
+
+        brand_read = client.get(f"/api/v1/workspaces/{workspace_id}/brand-profile")
+        assert brand_read.status_code == 200
+        assert brand_read.json()["profile"]["tone_of_voice"]["personality"] == "Warm, clear and helpful"
+
+        updated_brand_payload = {
+            **brand_payload,
+            "brand_name": "Updated Creator Studio",
+        }
+        brand_update = client.put(
+            f"/api/v1/workspaces/{workspace_id}/brand-profile",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json=updated_brand_payload,
+        )
+        assert brand_update.status_code == 200, brand_update.text
+        assert brand_update.json()["profile"]["brand_name"] == "Updated Creator Studio"
+
         workspaces_response = client.get("/api/v1/workspaces")
         assert workspaces_response.status_code == 200
         assert len(workspaces_response.json()["workspaces"]) == 1
