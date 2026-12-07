@@ -149,9 +149,17 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         monkeypatch.setattr(content_module.settings, "ai_daily_generation_limit", 1)
         monkeypatch.setattr(content_module, "generate_content_draft", fake_generate_content_draft)
 
+        missing_consent = client.post(
+            f"/api/v1/content/briefs/{brief_id}/generate",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={"consent": False},
+        )
+        assert missing_consent.status_code == 422
+
         generation_response = client.post(
             f"/api/v1/content/briefs/{brief_id}/generate",
             headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={"consent": True},
         )
         assert generation_response.status_code == 201, generation_response.text
         assert generation_response.json()["item"]["status"] == "draft"
@@ -166,10 +174,12 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
             "We are preparing something new for our community."
         )
         assert generated_items.json()["items"][0]["metadata"]["generation"]["provider"] == "openai"
+        assert generated_items.json()["items"][0]["metadata"]["generation"]["consent_recorded_at"]
 
         quota_response = client.post(
             f"/api/v1/content/briefs/{brief_id}/generate",
             headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={"consent": True},
         )
         assert quota_response.status_code == 429
 
