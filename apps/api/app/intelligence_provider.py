@@ -12,7 +12,7 @@ def _domain(url: str) -> str:
 
 
 def _story_key(title: str) -> str:
-    normalised = re.sub(r"[^a-z0-9 ]", "", title.lower())
+    normalised = "".join(char if char.isalnum() or char.isspace() else " " for char in title.casefold())
     normalised = " ".join(normalised.split())
     return hashlib.sha256(normalised.encode("utf-8")).hexdigest()
 
