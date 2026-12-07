@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, CircleUserRound, LayoutDashboard, LogOut, Plus, ShieldCheck, Sparkles } from "lucide-react";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { VoiceComposer } from "@/components/voice-composer";
@@ -17,6 +17,15 @@ type Workspace = {
   timezone: string;
 };
 type User = { id: string; email: string; display_name: string | null };
+type Brief = {
+  id: string;
+  topic: string;
+  content_format: string;
+  target_platform: string;
+  language: Language;
+  status: string;
+  created_at: string;
+};
 type BrandProfile = {
   brand_name: string;
   description: string | null;
@@ -37,6 +46,10 @@ export default function StudioPage() {
   const [language, setLanguage] = useState<Language>("en");
   const [idea, setIdea] = useState("");
   const [format, setFormat] = useState("text_post");
+  const [targetPlatform, setTargetPlatform] = useState("facebook");
+  const [briefs, setBriefs] = useState<Brief[]>([]);
+  const [loadingBriefs, setLoadingBriefs] = useState(false);
+  const [briefError, setBriefError] = useState("");
   const [savingWorkspace, setSavingWorkspace] = useState(false);
   const [savingIdea, setSavingIdea] = useState(false);
   const [success, setSuccess] = useState("");
@@ -69,6 +82,29 @@ export default function StudioPage() {
     }
     void load();
   }, [router]);
+
+  const refreshBriefs = useCallback(async (workspaceId: string) => {
+    setLoadingBriefs(true);
+    setBriefError("");
+    try {
+      const result = await apiRequest<{ briefs: Brief[] }>(
+        `/content/briefs?workspace_id=${workspaceId}&limit=25`,
+      );
+      setBriefs(result.briefs);
+    } catch (err) {
+      setBriefError(err instanceof Error ? err.message : "Saved ideas could not be loaded.");
+    } finally {
+      setLoadingBriefs(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!selectedWorkspace) {
+      setBriefs([]);
+      return;
+    }
+    void refreshBriefs(selectedWorkspace);
+  }, [selectedWorkspace, refreshBriefs]);
 
   useEffect(() => {
     if (!selectedWorkspace) return;
@@ -170,12 +206,13 @@ export default function StudioPage() {
           objective: "Create useful and original social content from the customer's idea.",
           topic: idea,
           content_format: format,
-          target_platform: "facebook",
+          target_platform: targetPlatform,
           language,
         }),
       });
       setSuccess(result.brief.message);
       setIdea("");
+      await refreshBriefs(selectedWorkspace);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Your idea could not be saved.");
     } finally {
@@ -204,6 +241,7 @@ export default function StudioPage() {
           <a className="studio-nav__item studio-nav__item--active" href="#overview"><LayoutDashboard size={18} /> Overview</a>
           <a className="studio-nav__item" href="#brand-memory"><ShieldCheck size={18} /> Brand memory</a>
           <a className="studio-nav__item" href="#create"><Sparkles size={18} /> Create content</a>
+          <a className="studio-nav__item" href="#saved-ideas"><LayoutDashboard size={18} /> Saved ideas</a>
         </nav>
         <div className="sidebar-bottom">
           <div className="privacy-mini"><ShieldCheck size={17} /><span>Your work is private.<br />You stay in control.</span></div>
@@ -328,7 +366,7 @@ export default function StudioPage() {
                 <span className="step-pill">STEP 01 / 03</span>
               </div>
               <form onSubmit={saveIdea} className="form-stack">
-                <div className="field-row">
+                <div className="field-row field-row--three">
                   <label>Workspace
                     <select value={selectedWorkspace} onChange={(event) => setSelectedWorkspace(event.target.value)}>
                       {workspaces.map((workspace) => <option key={workspace.id} value={workspace.id}>{workspace.name}</option>)}
@@ -342,6 +380,16 @@ export default function StudioPage() {
                       <option value="video">A video idea</option>
                     </select>
                   </label>
+                  <label>Platform
+                    <select value={targetPlatform} onChange={(event) => setTargetPlatform(event.target.value)}>
+                      <option value="facebook">Facebook</option>
+                      <option value="instagram">Instagram</option>
+                      <option value="youtube">YouTube</option>
+                      <option value="tiktok">TikTok</option>
+                      <option value="linkedin">LinkedIn</option>
+                      <option value="x">X</option>
+                    </select>
+                  </label>
                 </div>
                 <VoiceComposer value={idea} onChange={setIdea} language={language} onLanguageChange={setLanguage} />
                 {error && <p className="form-error" role="alert">{error}</p>}
@@ -353,6 +401,33 @@ export default function StudioPage() {
                   </button>
                 </div>
               </form>
+            </section>
+
+            <section className="create-card" id="saved-ideas">
+              <div className="create-card__heading">
+                <div><span className="eyebrow">YOUR PRIVATE LIBRARY</span><h2>Saved ideas</h2></div>
+                <span className="step-pill">{briefs.length} SAVED</span>
+              </div>
+              <p className="brand-memory-intro">Your ideas are stored in this workspace. They are drafts, not published posts.</p>
+              {loadingBriefs ? (
+                <p className="inline-message" role="status">Loading your ideas…</p>
+              ) : briefError ? (
+                <p className="form-error" role="alert">{briefError}</p>
+              ) : briefs.length === 0 ? (
+                <p className="inline-message">No saved ideas yet. Your first idea will appear here.</p>
+              ) : (
+                <div className="saved-ideas-list">
+                  {briefs.map((brief) => (
+                    <article className="saved-idea" key={brief.id}>
+                      <div className="saved-idea__main">
+                        <h3>{brief.topic}</h3>
+                        <p>{brief.target_platform} · {brief.content_format.replaceAll("_", " ")} · {brief.language.toUpperCase()}</p>
+                      </div>
+                      <span className="saved-idea__status">{brief.status}</span>
+                    </article>
+                  ))}
+                </div>
+              )}
             </section>
           </>
         )}
