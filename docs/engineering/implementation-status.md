@@ -37,7 +37,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Organisation and workspace creation for individual creators, businesses and agencies.
 - Workspace-scoped content brief creation and private brief listing.
 - OpenAI Responses API adapter for structured text drafts, with server-side secret handling, explicit consent at the UI, output validation and safe provider error mapping.
-- Draft generation endpoint that loads the saved brief and brand profile, enforces workspace edit permission, Redis request throttling and an atomic daily workspace quota, then saves an immutable content version.
+- Draft generation endpoint that loads the saved brief and brand profile, enforces workspace edit permission, account-scoped Redis hourly/daily request throttling and an atomic daily workspace quota, then saves an immutable content version.
 - Daily usage tracking for successful/failed requests and input/output tokens; no provider API key or raw request headers are stored.
 - Workspace brand memory API to create, read and update brand identity, description, tone guidance, words to avoid, visual direction and preferred languages.
 - Celery worker with a 60-second Celery Beat dispatcher for opted-in research monitoring.
