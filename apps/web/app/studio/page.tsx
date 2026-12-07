@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Activity, ArrowRight, Bookmark, CheckCircle2, CircleUserRound, LayoutDashboard, LogOut, Plus, ShieldCheck, Sparkles, Globe2, Play, Pause, RefreshCw, ExternalLink } from "lucide-react";
+import { Activity, ArrowRight, Bookmark, CheckCircle2, CircleUserRound, Copy, LayoutDashboard, LogOut, Plus, ShieldCheck, Sparkles, Globe2, Play, Pause, RefreshCw, ExternalLink } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -24,6 +24,31 @@ type Brief = {
   target_platform: string;
   language: Language;
   status: string;
+  created_at: string;
+};
+type CarouselSlide = { slide_number: number; headline: string; body: string; visual_direction: string };
+type ContentItem = {
+  id: string;
+  title: string;
+  content_type: string;
+  status: string;
+  version_id: string;
+  version_number: number;
+  language: Language;
+  target_platform: string;
+  hook: string;
+  caption: string;
+  body: string;
+  call_to_action: string;
+  hashtags: string[];
+  script: string;
+  metadata: {
+    carousel_slides?: CarouselSlide[];
+    alternative_hooks?: string[];
+    fact_check_notes?: string[];
+    creative_direction?: string;
+    generation?: { model?: string; generated_at?: string };
+  };
   created_at: string;
 };
 type IntelligenceSettings = { workspace_id: string; enabled: boolean; topics: string[]; regions: string[]; languages: Language[]; cadence_minutes: number; autonomy_mode: "manual" | "research"; max_items_per_day: number; next_check_at: string | null; last_checked_at: string | null; last_status: string; };
@@ -50,7 +75,11 @@ export default function StudioPage() {
   const [format, setFormat] = useState("text_post");
   const [targetPlatform, setTargetPlatform] = useState("facebook");
   const [briefs, setBriefs] = useState<Brief[]>([]);
+  const [contentItems, setContentItems] = useState<ContentItem[]>([]);
   const [loadingBriefs, setLoadingBriefs] = useState(false);
+  const [generatingBriefId, setGeneratingBriefId] = useState<string | null>(null);
+  const [aiConsent, setAiConsent] = useState(false);
+  const [copiedItemId, setCopiedItemId] = useState<string | null>(null);
   const [briefError, setBriefError] = useState("");
   const [savingWorkspace, setSavingWorkspace] = useState(false);
   const [savingIdea, setSavingIdea] = useState(false);
@@ -84,15 +113,19 @@ export default function StudioPage() {
           const initialWorkspace = result.workspaces[0];
           setSelectedWorkspace(initialWorkspace.id);
           setLanguage(initialWorkspace.default_language);
-          const [briefResult, brandResult] = await Promise.all([
+          const [briefResult, brandResult, contentResult] = await Promise.all([
             apiRequest<{ briefs: Brief[] }>(
               `/content/briefs?workspace_id=${initialWorkspace.id}&limit=25`,
             ),
             apiRequest<{ profile: BrandProfile | null }>(
               `/workspaces/${initialWorkspace.id}/brand-profile`,
             ),
+            apiRequest<{ items: ContentItem[] }>(
+              `/content/items?workspace_id=${initialWorkspace.id}&limit=25`,
+            ),
           ]);
           setBriefs(briefResult.briefs);
+          setContentItems(contentResult.items);
           setBrandName(brandResult.profile?.brand_name || initialWorkspace.name);
           setBrandDescription(brandResult.profile?.description || "");
           setBrandTone(brandResult.profile?.tone_of_voice.voice || "");
@@ -191,6 +224,17 @@ export default function StudioPage() {
     }
   }
 
+  async function refreshContentItems(workspaceId: string) {
+    try {
+      const result = await apiRequest<{ items: ContentItem[] }>(
+        `/content/items?workspace_id=${workspaceId}&limit=25`,
+      );
+      setContentItems(result.items);
+    } catch (err) {
+      setBriefError(err instanceof Error ? err.message : "Generated drafts could not be loaded.");
+    }
+  }
+
   async function loadBrandProfile(workspaceId: string, availableWorkspaces: Workspace[]) {
     setBrandLoading(true);
     setBrandMessage("");
@@ -218,6 +262,7 @@ export default function StudioPage() {
     if (selected) setLanguage(selected.default_language);
     await Promise.all([
       refreshBriefs(workspaceId),
+      refreshContentItems(workspaceId),
       loadBrandProfile(workspaceId, workspaces),
       loadIntelligence(workspaceId),
     ]);
@@ -278,6 +323,7 @@ export default function StudioPage() {
       setSuccess("Your private workspace is ready.");
       await Promise.all([
         refreshBriefs(result.workspace.id),
+        refreshContentItems(result.workspace.id),
         loadBrandProfile(result.workspace.id, [result.workspace]),
       ]);
     } catch (err) {
@@ -312,6 +358,48 @@ export default function StudioPage() {
       setError(err instanceof Error ? err.message : "Your idea could not be saved.");
     } finally {
       setSavingIdea(false);
+    }
+  }
+
+  async function generateBrief(briefId: string) {
+    if (!selectedWorkspace) return;
+    if (!aiConsent) {
+      setError("Please confirm the AI data-sharing notice before generating a draft.");
+      return;
+    }
+    setError("");
+    setSuccess("");
+    setGeneratingBriefId(briefId);
+    try {
+      const result = await apiRequest<{
+        item: { id: string; title: string };
+        usage: { requests_remaining_today: number; daily_limit: number };
+      }>(\`/content/briefs/\${briefId}/generate\`, { method: "POST" });
+      setSuccess(
+        \`“\${result.item.title}” is saved as a private draft. \${result.usage.requests_remaining_today} of \${result.usage.daily_limit} daily AI drafts remain.\`,
+      );
+      await refreshContentItems(selectedWorkspace);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The AI draft could not be generated.");
+    } finally {
+      setGeneratingBriefId(null);
+    }
+  }
+
+  async function copyDraft(item: ContentItem) {
+    const text = [
+      item.hook,
+      item.caption,
+      item.body,
+      item.script,
+      item.call_to_action,
+      item.hashtags.join(" "),
+    ].filter(Boolean).join("\n\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedItemId(item.id);
+    } catch {
+      setBriefError("Clipboard access was unavailable. Select and copy the draft text instead.");
     }
   }
 
@@ -524,6 +612,12 @@ export default function StudioPage() {
                   </label>
                 </div>
                 <VoiceComposer value={idea} onChange={setIdea} language={language} onLanguageChange={setLanguage} />
+                <label className="ai-consent">
+                  <input type="checkbox" checked={aiConsent} onChange={(event) => setAiConsent(event.target.checked)} />
+                  <span>
+                    I understand that generating a draft sends this idea and my saved brand profile to OpenAI for processing. I will not include sensitive personal information. Nothing is published automatically.
+                  </span>
+                </label>
                 {error && <p className="form-error" role="alert">{error}</p>}
                 {success && <p className="success-message" role="status"><CheckCircle2 size={18} /> {success}</p>}
                 <div className="create-card__footer">
@@ -610,11 +704,59 @@ export default function StudioPage() {
                         <h3>{brief.topic}</h3>
                         <p>{brief.target_platform} · {brief.content_format.replaceAll("_", " ")} · {brief.language.toUpperCase()}</p>
                       </div>
-                      <span className="saved-idea__status">{brief.status}</span>
+                      <div className="saved-idea__actions">
+                        <span className="saved-idea__status">{brief.status}</span>
+                        <button
+                          type="button"
+                          className="button button--small button--muted"
+                          disabled={!aiConsent || generatingBriefId !== null}
+                          onClick={() => void generateBrief(brief.id)}
+                        >
+                          {generatingBriefId === brief.id ? "Creating draft…" : "Generate AI draft"} <Sparkles size={14} />
+                        </button>
+                      </div>
                     </article>
                   ))}
                 </div>
               )}
+              <div className="generated-drafts">
+                <div className="generated-drafts__heading">
+                  <h3>AI-generated drafts</h3>
+                  <span>{contentItems.length} saved</span>
+                </div>
+                {contentItems.length === 0 ? (
+                  <p className="inline-message">Your generated drafts will appear here. They remain private until you choose what to do next.</p>
+                ) : contentItems.map((item) => (
+                  <article className="generated-draft" key={item.id}>
+                    <div className="generated-draft__top">
+                      <div>
+                        <span className="eyebrow">{item.target_platform} · {item.content_type.replaceAll("_", " ")} · VERSION {item.version_number}</span>
+                        <h3>{item.title}</h3>
+                      </div>
+                      <button type="button" className="button button--small button--muted" onClick={() => void copyDraft(item)}>
+                        <Copy size={14} /> {copiedItemId === item.id ? "Copied" : "Copy draft"}
+                      </button>
+                    </div>
+                    {item.hook && <p className="generated-draft__hook">{item.hook}</p>}
+                    {item.caption && <p className="generated-draft__text">{item.caption}</p>}
+                    {item.body && item.body !== item.caption && <p className="generated-draft__text">{item.body}</p>}
+                    {item.script && <details><summary>Video script</summary><p className="generated-draft__text">{item.script}</p></details>}
+                    {item.metadata.carousel_slides?.length ? (
+                      <details><summary>{item.metadata.carousel_slides.length} carousel slides</summary>
+                        <ol>{item.metadata.carousel_slides.map((slide) => <li key={slide.slide_number}><strong>{slide.headline}</strong><p>{slide.body}</p><small>{slide.visual_direction}</small></li>)}</ol>
+                      </details>
+                    ) : null}
+                    {item.metadata.fact_check_notes?.length ? (
+                      <div className="generated-draft__checks"><strong>Claims to verify before publishing</strong><ul>{item.metadata.fact_check_notes.map((note, index) => <li key={index}>{note}</li>)}</ul></div>
+                    ) : null}
+                    {item.hashtags.length > 0 && <p className="generated-draft__hashtags">{item.hashtags.join(" ")}</p>}
+                    <div className="generated-draft__footer">
+                      <span><ShieldCheck size={13} /> Draft only · Not published</span>
+                      <span>{item.metadata.generation?.model || "AI model"}</span>
+                    </div>
+                  </article>
+                ))}
+              </div>
             </section>
           </>
         )}
