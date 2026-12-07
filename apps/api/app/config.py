@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     frontend_origins: str = "http://localhost:3000"
     session_ttl_hours: int = 168
     cookie_secure: bool = False
+    openai_api_key: SecretStr | None = None
+    openai_model: str = "gpt-6.1-terra"
+    ai_daily_generation_limit: int = 10
+    ai_max_output_tokens: int = 2200
 
     @model_validator(mode="after")
     def validate_runtime_security(self):
@@ -21,6 +25,12 @@ class Settings(BaseSettings):
             raise ValueError("SESSION_TTL_HOURS must be between 1 and 720.")
         if self.is_production and not self.cookie_secure:
             raise ValueError("COOKIE_SECURE must be true in production.")
+        if self.ai_daily_generation_limit < 1 or self.ai_daily_generation_limit > 1000:
+            raise ValueError("AI_DAILY_GENERATION_LIMIT must be between 1 and 1000.")
+        if self.ai_max_output_tokens < 300 or self.ai_max_output_tokens > 8000:
+            raise ValueError("AI_MAX_OUTPUT_TOKENS must be between 300 and 8000.")
+        if not self.openai_model.strip() or len(self.openai_model) > 120:
+            raise ValueError("OPENAI_MODEL must be a non-empty model identifier.")
         return self
 
     @property
