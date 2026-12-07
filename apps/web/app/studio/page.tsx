@@ -374,7 +374,10 @@ export default function StudioPage() {
       const result = await apiRequest<{
         item: { id: string; title: string };
         usage: { requests_remaining_today: number; daily_limit: number };
-      }>(`/content/briefs/${briefId}/generate`, { method: "POST" });
+      }>(`/content/briefs/${briefId}/generate`, {
+        method: "POST",
+        body: JSON.stringify({ consent: true }),
+      });
       setSuccess(
         `“${result.item.title}” is saved as a private draft. ${result.usage.requests_remaining_today} of ${result.usage.daily_limit} daily AI drafts remain.`,
       );
