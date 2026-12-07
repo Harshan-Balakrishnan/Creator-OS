@@ -70,7 +70,6 @@ docker compose up --build
 - Organisation and workspace creation for individual creators, businesses and agencies.
 - Workspace-scoped content brief capture and saved-idea library.
 - Private workspace brand memory profiles for brand identity, tone guidance, visual direction and preferred content languages.
-- Private workspace brand memory profiles for brand identity, tone guidance, visual direction and preferred content languages.
 - Voice-to-text capture using the browser speech service when available, with English, Sinhala and Tamil language choices.
 - Raw audio is not uploaded to or stored by Creator OS in this implementation. Browser speech-recognition providers may process audio; the user is shown a consent notice before starting.
 - Background worker scaffold.
@@ -89,7 +88,7 @@ A saved idea is a content brief only. Brand memory is stored privately per works
 
 ## CI and validation
 
-GitHub Actions runs Ruff and pytest for the API, then ESLint and a Next.js production build for the web application. PostgreSQL migration execution and two-tenant RLS integration tests still need a dedicated CI database job before this can be considered release-ready.
+GitHub Actions runs Ruff and pytest for the API, PostgreSQL migration and two-tenant RLS integration tests, ESLint and a Next.js production build, an npm security audit, and a Docker Compose build-and-smoke test on hosted runners.
 
 ## Not production-ready yet
 
