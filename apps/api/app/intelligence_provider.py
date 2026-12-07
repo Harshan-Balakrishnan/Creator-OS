@@ -17,10 +17,10 @@ def _story_key(title: str) -> str:
     return hashlib.sha256(normalised.encode("utf-8")).hexdigest()
 
 
-def search_gdelt(topic: str, language: str, limit: int = 10) -> list[dict]:
+def search_gdelt(topic: str, language: str, limit: int = 10, region: str = "global") -> list[dict]:
     # GDELT returns article metadata; external article text is not ingested.
     params = urlencode({
-        "query": topic,
+        "query": topic if region == "global" else f"{topic} {region}",
         "mode": "ArtList",
         "format": "json",
         "maxrecords": min(max(limit, 1), 20),
