@@ -9,6 +9,7 @@ import { apiRequest } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
+  const backendConnected = process.env.NEXT_PUBLIC_BACKEND_CONNECTED === "true";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -67,6 +68,11 @@ export default function LoginPage() {
             </button>
           </form>
           <p className="auth-switch">New to Creator OS? <Link href="/register">Create an account</Link></p>
+          {!backendConnected && (
+            <p className="auth-preview-note" role="status">
+              Private preview: secure account services are not connected yet. Your information will not be stored until the backend is enabled.
+            </p>
+          )}
           <p className="auth-security-note"><ShieldCheck size={13} /> Your credentials are sent only to your configured Creator OS service.</p>
         </section>
       </div>
