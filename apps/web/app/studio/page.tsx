@@ -257,6 +257,7 @@ export default function StudioPage() {
   }
 
   async function selectWorkspace(workspaceId: string) {
+    setAiConsent(false);
     setSelectedWorkspace(workspaceId);
     const selected = workspaces.find((item) => item.id === workspaceId);
     if (selected) setLanguage(selected.default_language);
@@ -319,6 +320,7 @@ export default function StudioPage() {
         }),
       });
       setWorkspaces([result.workspace]);
+      setAiConsent(false);
       setSelectedWorkspace(result.workspace.id);
       setSuccess("Your private workspace is ready.");
       await Promise.all([
