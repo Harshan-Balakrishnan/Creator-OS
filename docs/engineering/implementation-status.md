@@ -21,6 +21,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - 0009: agency workspace type.
 - 0010: one durable brand memory profile per workspace.
 - 0011: workspace-scoped Global Intelligence Watchtower settings, provider registry, discoveries, evidence and run history; row-level security and a bounded scheduled-work claim function.
+- 0012: workspace-scoped daily AI generation request, success/failure and token-usage accounting with row-level security.
 
 ## Implemented application foundation
 
@@ -35,6 +36,9 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Session revocation on logout.
 - Organisation and workspace creation for individual creators, businesses and agencies.
 - Workspace-scoped content brief creation and private brief listing.
+- OpenAI Responses API adapter for structured text drafts, with server-side secret handling, explicit consent at the UI, output validation and safe provider error mapping.
+- Draft generation endpoint that loads the saved brief and brand profile, enforces workspace edit permission, Redis request throttling and an atomic daily workspace quota, then saves an immutable content version.
+- Daily usage tracking for successful/failed requests and input/output tokens; no provider API key or raw request headers are stored.
 - Workspace brand memory API to create, read and update brand identity, description, tone guidance, words to avoid, visual direction and preferred languages.
 - Celery worker with a 60-second Celery Beat dispatcher for opted-in research monitoring.
 - GDELT DOC 2.0 metadata discovery adapter; stores headline, article URL, domain and indexed timestamp, not article bodies.
@@ -47,6 +51,8 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Responsive workspace onboarding and content starter.
 - Private brand memory editor in Studio for each workspace, including English, Sinhala and Tamil preferences.
 - Saved ideas library with platform and content-format selection.
+- Explicit AI data-sharing consent before generation; users are warned that the saved idea and brand profile are sent to OpenAI.
+- Generated draft library with copy action, carousel slide details, video script details and fact-check reminders.
 - Global Intelligence Watchtower panel with topic/region/language settings, cadence, daily cap, manual/research mode, enable/pause and scan-now controls.
 - Voice-to-text input using browser speech recognition where supported.
 - Initial voice language choices: English, Sinhala and Tamil.
@@ -64,9 +70,10 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 ## Validation performed
 
 - GitHub Actions has successfully run Ruff, API tests, ESLint, a Next.js 16 production build and an npm audit with no moderate-or-higher advisories.
-- A PostgreSQL 16 CI job successfully applied migrations 0001–0010 to a fresh database and ran the migration runner a second time to verify idempotency.
-- Real PostgreSQL tests using the restricted API role passed for two-user workspace isolation and rejection of a cross-tenant content write.
-- The end-to-end HTTP test covers registration, CSRF rejection, sign-in, workspace creation, brand memory create/read/update, content brief creation/listing, tenant-isolation checks, logout and session invalidation.
+- A PostgreSQL 16 CI job successfully applied migrations 0001–0012 to a fresh database and ran the migration runner a second time to verify idempotency.
+- Real PostgreSQL tests using the restricted API role passed for two-user workspace isolation, rejection of cross-tenant content writes and isolation of AI usage counters.
+- The end-to-end HTTP test covers registration, CSRF rejection, sign-in, workspace creation, brand memory create/read/update, content brief creation/listing, mocked AI draft generation, immutable draft persistence, daily quota enforcement, tenant-isolation checks, logout and session invalidation.
+- AI provider unit tests verify prompt construction, structured output parsing, refusal/empty-output handling, server-side request configuration and [0mstore=false[0m.
 - The first HTTP test attempt exposed a FastAPI/OpenTelemetry logger incompatibility; pinning the compatible OpenTelemetry API range resolved it.
 - The full Docker Compose build-and-smoke test passed: PostgreSQL initialisation and migrations completed, the API readiness endpoint responded, the Next.js Studio served its landing page and the Celery worker stayed running.
 - A local first-run issue exposed a missing Python `packaging` dependency in Celery's Redis transport. The dependency is now explicit; CI verifies the Redis transport import and confirms that the worker service stays running.
@@ -81,23 +88,25 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Scheduled work is claimed in small batches, respects a per-workspace daily discovery cap and is pauseable.
 - No AI model is connected to research yet. The monitor does not generate or publish content. External publishing, spending and account changes remain unavailable and require future explicit approvals.
 
-## Current Creator Brain groundwork
+## Current Creator Brain increment
 
-The product now captures structured brand memory and keeps saved ideas visible in a workspace-scoped library. These are inputs for future AI planning and drafting. No model provider is connected yet; no customer brand profile or idea is sent to an external AI service by the current application.
+The first text-drafting workflow is implemented in the feature branch. A user saves an idea, explicitly consents to AI processing, and requests a draft. The API combines the brief with the selected workspace brand profile, calls the OpenAI Responses API with structured JSON output and `store=false`, validates the result, and saves it as a new content item/version. Carousel slides, scripts, alternative hooks, visual direction and fact-check notes are retained in version metadata.
+
+The endpoint is protected by workspace edit permissions, Redis rate limiting and a workspace-scoped daily request quota. Model, prompt version, response ID and token counts are recorded. This is a first-generation text drafting adapter, not a fully autonomous content agent. The Vercel preview has no backend origin or OpenAI API key configured, so live provider generation has not been exercised.
 
 ## Not implemented yet
 
 - Email verification, password reset, MFA and account recovery.
 - Full multilingual UI and spoken AI responses.
-- AI orchestration, content generation, image/video generation and automatic use of brand memory during generation.
+- Advanced AI orchestration, model evaluations, automated research-to-draft workflows, image generation and video generation.
 - Additional vetted official and licensed intelligence sources, source-quality review, timezone-aware quiet hours, notification delivery and richer run observability.
 - Private object storage integration and asset scanning workers.
 - Privacy export/deletion workflows, retention automation and backup-expiration verification.
-- Billing, subscriptions and AI credit accounting.
+- Billing, subscriptions, paid-plan entitlements and payment webhook handling.
 - Facebook OAuth, Meta permissions/app review, provider adapter and real publishing.
 - Production secret/KMS integration, deployment, monitoring, incident response and independent security review.
 - Actual GitHub Codespaces creation and browser session verification (repository configuration is prepared but has not been opened in a paid or personal Codespace).
 
 ## Safety and release status
 
-No real social account has been connected, no post has been published and no production infrastructure has been provisioned. Facebook publishing remains disabled. Do not treat this branch as production-ready until the remaining security, privacy, operations and product requirements are completed.
+No real social account has been connected, no post has been published and no production backend infrastructure has been provisioned. No live OpenAI API key is configured and no paid provider call has been made. Facebook publishing and paid subscriptions remain disabled. Do not treat this branch as production-ready until the remaining security, privacy, operations and product requirements are completed.
