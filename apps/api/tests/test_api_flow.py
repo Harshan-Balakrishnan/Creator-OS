@@ -127,6 +127,32 @@ def test_register_workspace_create_brief_and_logout() -> None:
         assert len(brief_list_response.json()["briefs"]) == 1
         assert brief_list_response.json()["briefs"][0]["topic"] == "A new product launch for our community"
 
+        watch_save = client.put(
+            "/api/v1/intelligence/settings",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={
+                "workspace_id": workspace_id,
+                "enabled": True,
+                "topics": ["Artificial intelligence", "Small business"],
+                "regions": ["global", "Sri Lanka"],
+                "languages": ["en", "si"],
+                "cadence_minutes": 360,
+                "autonomy_mode": "research",
+                "max_items_per_day": 30,
+            },
+        )
+        assert watch_save.status_code == 200, watch_save.text
+        assert watch_save.json()["settings"]["enabled"] is True
+        assert watch_save.json()["settings"]["autonomy_mode"] == "research"
+
+        watch_read = client.get(f"/api/v1/intelligence/settings?workspace_id={workspace_id}")
+        assert watch_read.status_code == 200
+        assert watch_read.json()["settings"]["topics"] == ["Artificial intelligence", "Small business"]
+
+        watch_items = client.get(f"/api/v1/intelligence/items?workspace_id={workspace_id}")
+        assert watch_items.status_code == 200
+        assert watch_items.json()["items"] == []
+
         logout_response = client.post(
             "/api/v1/auth/logout",
             headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
