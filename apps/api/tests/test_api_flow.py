@@ -143,3 +143,24 @@ def test_register_workspace_create_brief_and_logout() -> None:
         )
         assert second_logout.status_code == 200
         assert client.get("/api/v1/auth/me").status_code == 401
+
+        second_email = f"another-creator-{uuid4().hex}@example.com"
+        second_csrf = client.get("/api/v1/auth/csrf").json()["csrf_token"]
+        second_registration = client.post(
+            "/api/v1/auth/register",
+            headers={"X-CSRF-Token": second_csrf},
+            json={
+                "email": second_email,
+                "display_name": "Another Creator",
+                "password": password,
+            },
+        )
+        assert second_registration.status_code == 201, second_registration.text
+
+        foreign_brand = client.get(f"/api/v1/workspaces/{workspace_id}/brand-profile")
+        assert foreign_brand.status_code == 404
+        foreign_briefs = client.get(
+            f"/api/v1/content/briefs?workspace_id={workspace_id}"
+        )
+        assert foreign_briefs.status_code == 200
+        assert foreign_briefs.json()["briefs"] == []
