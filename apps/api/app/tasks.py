@@ -132,6 +132,7 @@ def dispatch_due_intelligence() -> dict:
     for workspace_id,user_id,topics,regions,languages,cadence,daily_limit in claims:
         try:
             with psycopg.connect(database_url) as connection:
+                connection.execute("SELECT set_config('app.user_id', %s, true)", (str(user_id),))
                 run_id = connection.execute(
                     "INSERT INTO app.intelligence_runs(workspace_id,created_by,trigger_type,status) VALUES (%s,%s,'scheduled','queued') RETURNING id",
                     (workspace_id,user_id),
