@@ -277,3 +277,23 @@ h1, h2, h3 { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSyste
   .watch-item { flex-direction: column; }
   .watch-item__actions { justify-content: flex-end; }
 }
+
+.watch-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.button--muted { color:var(--green); background:#edf5f0; box-shadow:none; }
+.button--muted:hover { color:white; background:var(--green-dark); }
+.watch-meta { margin:0; color:var(--muted); font-size:11px; }
+.watch-discoveries { display:grid; gap:12px; }
+.watch-discoveries > h3 { margin:8px 0 0; font-size:17px; }
+.watch-item { display:flex; justify-content:space-between; gap:16px; padding:16px; border:1px solid var(--line); border-radius:13px; background:#fcfdfc; }
+.watch-item__body { min-width:0; display:grid; gap:7px; }
+.watch-item__body h4 { margin:0; font-size:14px; line-height:1.45; }
+.watch-item__body p { margin:0; color:var(--muted); font-size:11px; }
+.watch-item__body a { display:inline-flex; align-items:center; gap:5px; width:fit-content; color:var(--green); font-size:11px; font-weight:700; }
+.watch-item__actions { display:flex; flex:0 0 auto; align-items:flex-start; gap:7px; }
+.watch-item__actions button { border:1px solid var(--line); border-radius:8px; padding:7px 9px; color:var(--green); background:white; font-size:10px; font-weight:700; }
+@media (max-width:680px) {
+  .watch-actions { width:100%; }
+  .watch-actions .button { flex:1; }
+  .watch-item { flex-direction:column; }
+  .watch-item__actions { justify-content:flex-end; }
+}
