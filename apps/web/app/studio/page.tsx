@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, CircleUserRound, LayoutDashboard, LogOut, Plus, ShieldCheck, Sparkles, Globe2, Play, Pause, RefreshCw, ExternalLink } from "lucide-react";
+import { ArrowRight, Bookmark, CheckCircle2, CircleUserRound, LayoutDashboard, LogOut, Plus, ShieldCheck, Sparkles, Globe2, Play, Pause, RefreshCw, ExternalLink } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -349,9 +349,17 @@ export default function StudioPage() {
         </div>
       </aside>
 
+      <nav className="mobile-dock" aria-label="Quick studio navigation">
+        <a href="#overview"><LayoutDashboard /><span>Home</span></a>
+        <a href="#create"><Sparkles /><span>Create</span></a>
+        <a href="#brand-memory"><ShieldCheck /><span>Brand</span></a>
+        <a href="#global-intelligence"><Globe2 /><span>Explore</span></a>
+        <a href="#saved-ideas"><Bookmark /><span>Library</span></a>
+      </nav>
+
       <section className="studio-main" id="overview">
         <header className="studio-topbar">
-          <div><span className="eyebrow">YOUR CREATIVE SPACE</span><h1>Good to have you here.</h1></div>
+          <div><span className="eyebrow">YOUR CREATIVE SPACE</span><h1>Your ideas, in motion.</h1></div>
           <span className="profile-pill"><span className="online-dot" /> {user?.email}</span>
         </header>
 
@@ -388,6 +396,7 @@ export default function StudioPage() {
         ) : (
           <>
             <section className="welcome-banner">
+              <div className="welcome-banner__glow" aria-hidden="true" />
               <div>
                 <span className="eyebrow">YOUR NEXT IDEA STARTS HERE</span>
                 <h2>Big ideas can start<br />with a simple conversation.</h2>
@@ -395,6 +404,33 @@ export default function StudioPage() {
               </div>
               <div className="banner-art"><div className="banner-ring banner-ring--one" /><div className="banner-ring banner-ring--two" /><div className="banner-star"><Sparkles size={27} /></div></div>
             </section>
+
+            <div className="studio-metrics" aria-label="Workspace overview">
+              <article className="studio-metric">
+                <span className="studio-metric__icon"><Bookmark size={16} /></span>
+                <span className="studio-metric__label">SAVED IDEAS</span>
+                <strong>{briefs.length}</strong>
+                <small>Your private content library</small>
+              </article>
+              <article className="studio-metric">
+                <span className="studio-metric__icon studio-metric__icon--violet"><Globe2 size={16} /></span>
+                <span className="studio-metric__label">DISCOVERIES</span>
+                <strong>{watchItems.length}</strong>
+                <small>Recent research items</small>
+              </article>
+              <article className="studio-metric">
+                <span className="studio-metric__icon studio-metric__icon--blue"><ShieldCheck size={16} /></span>
+                <span className="studio-metric__label">BRAND MEMORY</span>
+                <strong>{brandName.trim() ? "Ready" : "Set up"}</strong>
+                <small>{brandName.trim() ? brandName : "Add your brand details"}</small>
+              </article>
+              <article className="studio-metric">
+                <span className="studio-metric__icon studio-metric__icon--gold"><Activity size={16} /></span>
+                <span className="studio-metric__label">RESEARCH MODE</span>
+                <strong>{watchSettings?.enabled ? "On" : "Paused"}</strong>
+                <small>{watchSettings?.autonomy_mode === "research" ? "Automatic research opted in" : "Manual control"}</small>
+              </article>
+            </div>
 
             <section className="create-card" id="brand-memory">
               <div className="create-card__heading">
