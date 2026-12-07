@@ -166,6 +166,24 @@ h1, h2, h3 { font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSyste
 .listening-indicator { color: var(--green); font-weight: 700; }
 .create-card__footer { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-top: 20px; }
 .create-card__footer > span { display: flex; align-items: center; gap: 7px; color: #83928a; font-size: 10px; }
+
+.brand-memory-intro { margin: -7px 0 22px; color: var(--muted); font-size: 12px; line-height: 1.75; }
+.brand-textarea {
+  width: 100%; min-height: 76px; resize: vertical; padding: 12px 13px;
+  border: 1px solid #dfe8e3; border-radius: 10px; outline: none;
+  color: var(--ink); background: #fcfdfc; font-size: 12px; line-height: 1.65;
+}
+.brand-textarea:focus { border-color: #77a995; box-shadow: 0 0 0 3px rgba(23,107,87,.08); }
+.brand-language-group { display: grid; gap: 10px; }
+.brand-language-title { color: #33464a; font-size: 12px; font-weight: 700; }
+.brand-language-options { display: flex; flex-wrap: wrap; gap: 10px; }
+.brand-language-options label {
+  display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px;
+  border: 1px solid var(--line); border-radius: 10px; color: var(--muted);
+  background: #fbfdfb; font-size: 11px; font-weight: 600;
+}
+.brand-language-options input { accent-color: var(--green); }
+
 .setup-card { max-width: 620px; margin: 45px auto; padding: 36px; }
 .setup-number { margin-bottom: 22px; color: #b4c6bb; font: 800 34px "Manrope", sans-serif; }
 .setup-card > p { margin: 10px 0 25px; color: var(--muted); font-size: 12px; line-height: 1.7; }
