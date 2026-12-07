@@ -48,3 +48,12 @@ def test_brand_memory_profile_is_unique_per_workspace() -> None:
     sql = (MIGRATIONS_DIR / "0010_brand_memory_profile.sql").read_text(encoding="utf-8")
     assert "brand_profiles_one_per_workspace" in sql
     assert "ON app.brand_profiles(workspace_id)" in sql
+
+
+def test_global_intelligence_migration_has_workspace_isolation_and_provider_registry() -> None:
+    sql = (MIGRATIONS_DIR / "0011_global_intelligence_watchtower.sql").read_text(encoding="utf-8")
+    assert "ENABLE ROW LEVEL SECURITY" in sql
+    assert "FORCE ROW LEVEL SECURITY" in sql
+    assert "claim_due_intelligence_workspaces" in sql
+    assert "gdelt_doc" in sql
+    assert "max_items_per_day" in sql
