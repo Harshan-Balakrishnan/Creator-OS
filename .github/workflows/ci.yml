@@ -144,6 +144,8 @@ jobs:
         run: bash -n database/init/01-roles.sh
       - name: Validate Docker Compose configuration
         run: docker compose config --quiet
+      - name: Validate Codespaces development container configuration
+        run: python -m json.tool .devcontainer/devcontainer.json > /dev/null
       - name: Start the complete local stack
         run: docker compose up --build -d
       - name: Smoke-test Studio and API
