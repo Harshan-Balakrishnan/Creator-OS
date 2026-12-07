@@ -9,12 +9,12 @@ function apiEndpoint(path: string): string {
       "Creator OS services are not connected to this preview yet. Your information has not been sent. Please try again after the secure backend is connected.",
     );
   }
-  return \`${API_BASE}${path}\`;
+  return API_BASE + path;
 }
 
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
-  const prefix = \`${name}=\`;
+  const prefix = name + "=";
   const item = document.cookie.split("; ").find((entry) => entry.startsWith(prefix));
   return item ? decodeURIComponent(item.slice(prefix.length)) : null;
 }
