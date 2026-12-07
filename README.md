@@ -22,7 +22,7 @@ Creator OS is a global-first, privacy-first AI operating system for individual c
 | Database | PostgreSQL |
 | Background jobs | Redis + Celery |
 | Object storage | Private S3-compatible storage (integration pending) |
-| AI integration | Provider-independent orchestration (integration pending) |
+| AI integration | OpenAI Responses API adapter for structured text drafting; server-side key required |
 | Monitoring | Sentry + OpenTelemetry (integration pending) |
 | Delivery | Docker Compose for local development |
 
@@ -93,8 +93,12 @@ To stop the application without deleting its database volume, run `docker compos
 - Workspace-scoped Global Intelligence Watchtower with configurable topics, regions, languages, cadence and daily discovery limits.
 - GDELT DOC 2.0 news-index integration that stores source links and article metadata only.
 - Saved discoveries with evidence-domain counts and manual save/dismiss controls.
+- Explicit-consent AI text drafting through the OpenAI Responses API, using the saved brief and workspace brand memory.
+- Structured draft outputs for captions, hooks, carousel slide copy, video/reel scripts, hashtags, visual direction and fact-check reminders.
+- Generated content is saved as an immutable content version; drafts remain private and are never published automatically.
+- Workspace daily generation quotas and per-user/IP rate limits; token usage is recorded for cost control.
 
-A saved idea is a content brief only. Brand memory is stored privately per workspace and saved ideas can be reviewed in Studio, but neither is yet connected to AI generation. AI generation, image/video creation, object storage, billing, privacy export/deletion workflows and Facebook publishing are not yet connected. Global Intelligence currently uses one news-index provider; coverage is not exhaustive, and multiple source domains are evidence indicators rather than fact verification. Automatic research is opt-in per workspace; publishing, spending and account changes are not autonomous. No social account is connected and no post is automatically published.
+AI drafting requires a server-side OPENAI_API_KEY and is not active on the current Vercel preview because the production-like backend has not been provisioned. When a user checks the consent notice and requests a draft, the brief and selected brand profile are sent to OpenAI for processing; the Responses API request sets store=false, but provider data handling and retention policies still apply. Image/video generation, object storage, billing, privacy export/deletion workflows and Facebook publishing are not connected. Global Intelligence currently uses one news-index provider; coverage is not exhaustive, and multiple source domains are evidence indicators rather than fact verification. Automatic research is opt-in per workspace; publishing, spending and account changes are not autonomous. No social account is connected and no post is automatically published.
 
 ## Database and security
 
