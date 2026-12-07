@@ -20,6 +20,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - 0008: opaque server-side sessions, authentication functions and workspace onboarding policies.
 - 0009: agency workspace type.
 - 0010: one durable brand memory profile per workspace.
+- 0011: workspace-scoped Global Intelligence Watchtower settings, provider registry, discoveries, evidence and run history; row-level security and a bounded scheduled-work claim function.
 
 ## Implemented application foundation
 
@@ -35,7 +36,9 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Organisation and workspace creation for individual creators, businesses and agencies.
 - Workspace-scoped content brief creation and private brief listing.
 - Workspace brand memory API to create, read and update brand identity, description, tone guidance, words to avoid, visual direction and preferred languages.
-- Celery worker scaffold.
+- Celery worker with a 60-second Celery Beat dispatcher for opted-in research monitoring.
+- GDELT DOC 2.0 metadata discovery adapter; stores headline, article URL, domain and indexed timestamp, not article bodies.
+- Workspace-scoped Watchtower API for settings, manual scans, recent discoveries, evidence links, save/dismiss actions and run history.
 
 ### Web application
 
@@ -44,6 +47,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Responsive workspace onboarding and content starter.
 - Private brand memory editor in Studio for each workspace, including English, Sinhala and Tamil preferences.
 - Saved ideas library with platform and content-format selection.
+- Global Intelligence Watchtower panel with topic/region/language settings, cadence, daily cap, manual/research mode, enable/pause and scan-now controls.
 - Voice-to-text input using browser speech recognition where supported.
 - Initial voice language choices: English, Sinhala and Tamil.
 - Explicit notice before microphone use. Browser speech providers may process audio; raw audio is not uploaded to Creator OS by this implementation.
@@ -68,6 +72,15 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - A local first-run issue exposed a missing Python `packaging` dependency in Celery's Redis transport. The dependency is now explicit; CI verifies the Redis transport import and confirms that the worker service stays running.
 - The PostgreSQL integration job passed 10 tests, including brand profile create/read/update, saved-idea listing, duplicate-language validation and cross-workspace privacy checks.
 
+## Global Intelligence Watchtower groundwork
+
+- Monitoring is opt-in per workspace; automatic polling requires the explicit `research` autonomy setting.
+- Initial connector uses GDELT DOC 2.0 for news-index metadata. This is not exhaustive global coverage and does not establish truth or source credibility.
+- Article evidence is retained as links and metadata; no article body is copied into the application.
+- Repeated headlines are deduplicated with Unicode-aware normalisation; independent source domains are counted as corroboration indicators, not fact verification.
+- Scheduled work is claimed in small batches, respects a per-workspace daily discovery cap and is pauseable.
+- No AI model is connected to research yet. The monitor does not generate or publish content. External publishing, spending and account changes remain unavailable and require future explicit approvals.
+
 ## Current Creator Brain groundwork
 
 The product now captures structured brand memory and keeps saved ideas visible in a workspace-scoped library. These are inputs for future AI planning and drafting. No model provider is connected yet; no customer brand profile or idea is sent to an external AI service by the current application.
@@ -77,6 +90,7 @@ The product now captures structured brand memory and keeps saved ideas visible i
 - Email verification, password reset, MFA and account recovery.
 - Full multilingual UI and spoken AI responses.
 - AI orchestration, content generation, image/video generation and automatic use of brand memory during generation.
+- Additional vetted official and licensed intelligence sources, source-quality review, timezone-aware quiet hours, notification delivery and richer run observability.
 - Private object storage integration and asset scanning workers.
 - Privacy export/deletion workflows, retention automation and backup-expiration verification.
 - Billing, subscriptions and AI credit accounting.
