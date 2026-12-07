@@ -30,6 +30,10 @@ class CreateBriefRequest(BaseModel):
     language: Literal["en", "si", "ta"] = "en"
 
 
+class GenerateDraftRequest(BaseModel):
+    consent: Literal[True]
+
+
 def _brief_payload(row) -> dict[str, Any]:
     return {
         "id": str(row["id"]),
@@ -175,6 +179,7 @@ async def list_content_items(
 @router.post("/briefs/{brief_id}/generate", status_code=status.HTTP_201_CREATED)
 async def generate_brief_draft(
     brief_id: UUID,
+    payload: GenerateDraftRequest,
     request: Request,
     user: AuthenticatedUser = Depends(require_authenticated_csrf),
 ) -> dict:
@@ -312,6 +317,7 @@ async def generate_brief_draft(
     draft = generated.draft
     item_id = uuid4()
     version_id = uuid4()
+    consented_at = datetime.now(UTC).isoformat()
     generated_at = datetime.now(UTC).isoformat()
     metadata = {
         "generation": {
@@ -319,6 +325,7 @@ async def generate_brief_draft(
             "model": generated.model,
             "prompt_version": PROMPT_VERSION,
             "response_id": generated.response_id,
+            "consent_recorded_at": consented_at,
             "generated_at": generated_at,
             "usage": {
                 "input_tokens": generated.input_tokens,
