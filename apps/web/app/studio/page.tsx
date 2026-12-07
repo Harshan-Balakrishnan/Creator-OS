@@ -83,7 +83,7 @@ export default function StudioPage() {
         setBrandTone(profile?.tone_of_voice.voice || "");
         setBrandAvoid(profile?.tone_of_voice.avoid || "");
         setBrandVisual(profile?.visual_identity.guidance || "");
-        setBrandLanguages(profile?.preferred_languages || [language]);
+        setBrandLanguages(profile?.preferred_languages || [workspaces.find((item) => item.id === selectedWorkspace)?.default_language || "en"]);
       })
       .catch((err: unknown) => {
         if (active) setBrandMessage(err instanceof Error ? err.message : "Brand memory could not be loaded.");
@@ -94,7 +94,7 @@ export default function StudioPage() {
     return () => {
       active = false;
     };
-  }, [selectedWorkspace, workspaces, language]);
+  }, [selectedWorkspace, workspaces]);
 
   async function saveBrandProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
