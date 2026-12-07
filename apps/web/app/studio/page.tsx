@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, CircleUserRound, LayoutDashboard, LogOut, Plus, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, CheckCircle2, CircleUserRound, LayoutDashboard, LogOut, Plus, ShieldCheck, Sparkles, Globe2, Play, Pause, RefreshCw, ExternalLink } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -26,6 +26,8 @@ type Brief = {
   status: string;
   created_at: string;
 };
+type IntelligenceSettings = { workspace_id: string; enabled: boolean; topics: string[]; regions: string[]; languages: Language[]; cadence_minutes: number; autonomy_mode: "manual" | "research"; max_items_per_day: number; next_check_at: string | null; last_checked_at: string | null; last_status: string; };
+type IntelligenceItem = { id: string; title: string; topic: string; source_count: number; evidence_status: string; relevance_score: number; workflow_state: string; first_seen_at: string; last_seen_at: string; provider_name: string; evidence: { title: string; url: string; domain: string; indexed_at: string | null }[]; };
 type BrandProfile = {
   brand_name: string;
   description: string | null;
@@ -59,6 +61,14 @@ export default function StudioPage() {
   const [brandAvoid, setBrandAvoid] = useState("");
   const [brandVisual, setBrandVisual] = useState("");
   const [brandLanguages, setBrandLanguages] = useState<Language[]>(["en"]);
+  const [watchSettings, setWatchSettings] = useState<IntelligenceSettings | null>(null);
+  const [watchTopics, setWatchTopics] = useState("");
+  const [watchRegions, setWatchRegions] = useState("global");
+  const [watchCadence, setWatchCadence] = useState(360);
+  const [watchAutonomy, setWatchAutonomy] = useState<"manual" | "research">("manual");
+  const [watchItems, setWatchItems] = useState<IntelligenceItem[]>([]);
+  const [watchMessage, setWatchMessage] = useState("");
+  const [watchBusy, setWatchBusy] = useState(false);
   const [brandLoading, setBrandLoading] = useState(false);
   const [savingBrand, setSavingBrand] = useState(false);
   const [brandMessage, setBrandMessage] = useState("");
@@ -89,6 +99,7 @@ export default function StudioPage() {
           setBrandAvoid(brandResult.profile?.tone_of_voice.avoid || "");
           setBrandVisual(brandResult.profile?.visual_identity.guidance || "");
           setBrandLanguages(brandResult.profile?.preferred_languages || [initialWorkspace.default_language]);
+          await loadIntelligence(initialWorkspace.id);
         }
       } catch {
         router.replace("/login");
@@ -98,6 +109,72 @@ export default function StudioPage() {
     }
     void load();
   }, [router]);
+
+  async function loadIntelligence(workspaceId: string) {
+    try {
+      const [settingsResult, itemsResult] = await Promise.all([
+        apiRequest<{ settings: IntelligenceSettings | null }>(`/intelligence/settings?workspace_id=${workspaceId}`),
+        apiRequest<{ items: IntelligenceItem[] }>(`/intelligence/items?workspace_id=${workspaceId}`),
+      ]);
+      const saved = settingsResult.settings;
+      setWatchSettings(saved);
+      setWatchTopics(saved?.topics.join(", ") || "");
+      setWatchRegions(saved?.regions.join(", ") || "global");
+      setWatchCadence(saved?.cadence_minutes || 360);
+      setWatchAutonomy(saved?.autonomy_mode || "manual");
+      setWatchItems(itemsResult.items);
+    } catch (err) {
+      setWatchMessage(err instanceof Error ? err.message : "Global Intelligence settings could not be loaded.");
+    }
+  }
+
+  async function saveWatchSettings(enabled: boolean) {
+    if (!selectedWorkspace) return;
+    setWatchBusy(true);
+    setWatchMessage("");
+    try {
+      const topics = watchTopics.split(",").map((v) => v.trim()).filter(Boolean);
+      const regions = watchRegions.split(",").map((v) => v.trim()).filter(Boolean);
+      const result = await apiRequest<{ settings: IntelligenceSettings }>("/intelligence/settings", {
+        method: "PUT",
+        body: JSON.stringify({
+          workspace_id: selectedWorkspace, enabled, topics, regions,
+          languages: brandLanguages, cadence_minutes: watchCadence,
+          autonomy_mode: watchAutonomy, max_items_per_day: 30,
+        }),
+      });
+      setWatchSettings(result.settings);
+      setWatchMessage(enabled ? "Global Intelligence monitoring is enabled for this workspace." : "Monitoring is paused.");
+    } catch (err) {
+      setWatchMessage(err instanceof Error ? err.message : "Settings could not be saved.");
+    } finally {
+      setWatchBusy(false);
+    }
+  }
+
+  async function runIntelligenceScan() {
+    if (!selectedWorkspace) return;
+    setWatchBusy(true);
+    setWatchMessage("");
+    try {
+      await apiRequest(`/intelligence/scan?workspace_id=${selectedWorkspace}`, { method: "POST" });
+      setWatchMessage("Your research scan has been queued. Refresh the page in a moment to see discoveries.");
+    } catch (err) {
+      setWatchMessage(err instanceof Error ? err.message : "A scan could not be started.");
+    } finally {
+      setWatchBusy(false);
+    }
+  }
+
+  async function updateIntelligenceItem(itemId: string, state: "saved" | "dismissed") {
+    if (!selectedWorkspace) return;
+    try {
+      await apiRequest(`/intelligence/items/${itemId}?workspace_id=${selectedWorkspace}&state=${state}`, { method: "PATCH" });
+      setWatchItems((items) => items.filter((item) => item.id !== itemId));
+    } catch (err) {
+      setWatchMessage(err instanceof Error ? err.message : "The discovery could not be updated.");
+    }
+  }
 
   async function refreshBriefs(workspaceId: string) {
     setLoadingBriefs(true);
@@ -142,6 +219,7 @@ export default function StudioPage() {
     await Promise.all([
       refreshBriefs(workspaceId),
       loadBrandProfile(workspaceId, workspaces),
+      loadIntelligence(workspaceId),
     ]);
   }
 
@@ -259,6 +337,7 @@ export default function StudioPage() {
           <a className="studio-nav__item" href="#brand-memory"><ShieldCheck size={18} /> Brand memory</a>
           <a className="studio-nav__item" href="#create"><Sparkles size={18} /> Create content</a>
           <a className="studio-nav__item" href="#saved-ideas"><LayoutDashboard size={18} /> Saved ideas</a>
+          <a className="studio-nav__item" href="#global-intelligence"><Globe2 size={18} /> Global intelligence</a>
         </nav>
         <div className="sidebar-bottom">
           <div className="privacy-mini"><ShieldCheck size={17} /><span>Your work is private.<br />You stay in control.</span></div>
@@ -418,6 +497,61 @@ export default function StudioPage() {
                   </button>
                 </div>
               </form>
+            </section>
+
+            <section className="create-card" id="global-intelligence">
+              <div className="create-card__heading">
+                <div><span className="eyebrow">GLOBAL WATCHTOWER</span><h2>Understand what is happening in your world</h2></div>
+                <span className="step-pill">{watchSettings?.enabled ? "MONITORING ON" : "MONITORING OFF"}</span>
+              </div>
+              <p className="brand-memory-intro">Choose topics that matter to your audience. Creator OS discovers public news-index references, records sources and groups repeat discoveries. This is not exhaustive global coverage and does not prove that a story is true.</p>
+              <div className="form-stack">
+                <label>Topics (comma separated, up to 5)
+                  <input value={watchTopics} onChange={(event) => setWatchTopics(event.target.value)} placeholder="Artificial intelligence, small business, education" maxLength={500} />
+                </label>
+                <label>Regions (comma separated)
+                  <input value={watchRegions} onChange={(event) => setWatchRegions(event.target.value)} placeholder="global, Sri Lanka, India" maxLength={500} />
+                </label>
+                <div className="field-row">
+                  <label>Check frequency
+                    <select value={watchCadence} onChange={(event) => setWatchCadence(Number(event.target.value))}>
+                      <option value={60}>Every hour</option><option value={360}>Every 6 hours</option><option value={720}>Every 12 hours</option><option value={1440}>Daily</option>
+                    </select>
+                  </label>
+                  <label>Autonomy
+                    <select value={watchAutonomy} onChange={(event) => setWatchAutonomy(event.target.value as "manual" | "research")}>
+                      <option value="manual">Manual research only</option>
+                      <option value="research">Automatic research (opt-in)</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="create-card__footer">
+                  <span><ShieldCheck size={16} /> Research only. No publishing or external account access.</span>
+                  <div className="watch-actions">
+                    <button type="button" className="button button--small" disabled={watchBusy} onClick={() => void saveWatchSettings(true)}><Play size={15}/> Enable</button>
+                    <button type="button" className="button button--small button--muted" disabled={watchBusy} onClick={() => void saveWatchSettings(false)}><Pause size={15}/> Pause</button>
+                    <button type="button" className="button button--small button--muted" disabled={watchBusy} onClick={() => void runIntelligenceScan()}><RefreshCw size={15}/> Scan now</button>
+                  </div>
+                </div>
+                {watchMessage && <p className="inline-message" role="status">{watchMessage}</p>}
+                <p className="watch-meta">Status: {watchSettings?.last_status || "Not configured"} · Last scan: {watchSettings?.last_checked_at ? new Date(watchSettings.last_checked_at).toLocaleString() : "Never"} · Daily discovery limit: 30</p>
+                <div className="watch-discoveries">
+                  <h3>Recent discoveries ({watchItems.length})</h3>
+                  {watchItems.length === 0 ? <p className="inline-message">No discoveries yet. Add topics and start your first scan.</p> : watchItems.map((item) => (
+                    <article className="watch-item" key={item.id}>
+                      <div className="watch-item__body">
+                        <h4>{item.title}</h4>
+                        <p>{item.topic} · {item.provider_name} · {item.source_count} source(s) · {item.evidence_status === "multi_source" ? "Multiple sources" : "Single source; not corroborated"}</p>
+                        {item.evidence.slice(0, 3).map((evidence) => <a key={evidence.url} href={evidence.url} target="_blank" rel="noreferrer">{evidence.domain} <ExternalLink size={12}/></a>)}
+                      </div>
+                      <div className="watch-item__actions">
+                        <button type="button" onClick={() => void updateIntelligenceItem(item.id, "saved")}>Save</button>
+                        <button type="button" onClick={() => void updateIntelligenceItem(item.id, "dismissed")}>Dismiss</button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
             </section>
 
             <section className="create-card" id="saved-ideas">
