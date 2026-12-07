@@ -85,6 +85,8 @@ async def save_settings(
     payload: WatchSettingsRequest,
     user: AuthenticatedUser = Depends(require_authenticated_csrf),
 ) -> dict:
+    if payload.enabled and not payload.topics:
+        raise HTTPException(status_code=422, detail="Add at least one topic before enabling monitoring.")
     now = datetime.now(UTC)
     next_check = now if payload.enabled and payload.autonomy_mode == "research" else None
     async with engine.begin() as connection:
