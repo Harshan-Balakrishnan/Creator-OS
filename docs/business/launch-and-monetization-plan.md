@@ -85,7 +85,7 @@ Do not count compliments, sign-ups or free usage as proof of willingness to pay.
 - A customer onboarding flow that helps a new user reach a useful first draft quickly.
 
 ### Later, after the first workflow is validated
-- Facebook OAuth and publishing after Meta review and required permissions.
+- Facebook OAuth and publishing only after Meta review, required permissions and business eligibility checks.
 - Content calendar and approval collaboration.
 - Image generation and asset library with provenance/rights controls.
 - Video generation and voice output.
@@ -94,6 +94,18 @@ Do not count compliments, sign-ups or free usage as proof of willingness to pay.
 - More intelligence sources and source-quality evaluation.
 
 Never make publishing autonomous by default. Every external publication must require explicit approval.
+
+### Facebook / Meta release gate
+
+Meta's current Page Feed publishing documentation requires a Page access token, the `pages_manage_posts`, `pages_read_engagement` and `pages_show_list` permissions, and a person who can perform the Page's `CREATE_CONTENT` task. The permissions and access model must be verified against the current Graph API version before implementation.
+
+Because Creator OS is intended to serve other businesses, Meta's Tech Provider rules are a separate gate: a business-claimed app may require Tech Provider verification before it can serve non-app-role customers, and the relevant permissions still require Advanced Access through App Review. This is not the same as simply creating a Meta developer app.
+
+Official references:
+- Page Feed publishing requirements: https://developers.facebook.com/docs/graph-api/reference/page/feed/
+- Tech Provider verification: https://developers.facebook.com/docs/development/release/tech-providers/
+
+Plan for screencast evidence, test Pages, reviewer instructions, privacy disclosures, token revocation and data deletion. Do not promise automatic Facebook publishing until Meta has granted the necessary access.
 
 ## 6. Pricing hypotheses — not approved prices
 
