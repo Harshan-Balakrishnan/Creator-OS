@@ -57,3 +57,13 @@ def test_global_intelligence_migration_has_workspace_isolation_and_provider_regi
     assert "claim_due_intelligence_workspaces" in sql
     assert "gdelt_doc" in sql
     assert "max_items_per_day" in sql
+
+
+
+def test_ai_generation_usage_migration_enforces_workspace_isolation() -> None:
+    sql = (MIGRATIONS_DIR / "0012_ai_generation_usage.sql").read_text(encoding="utf-8")
+    assert "ai_generation_usage_daily" in sql
+    assert "ENABLE ROW LEVEL SECURITY" in sql
+    assert "FORCE ROW LEVEL SECURITY" in sql
+    assert "app.can_access_workspace(workspace_id)" in sql
+    assert "app.can_edit_workspace(workspace_id)" in sql
