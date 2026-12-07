@@ -19,6 +19,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - 0007: membership RLS hardening, approver-only approval insertion and credential ciphertext isolation.
 - 0008: opaque server-side sessions, authentication functions and workspace onboarding policies.
 - 0009: agency workspace type.
+- 0010: one durable brand memory profile per workspace.
 
 ## Implemented application foundation
 
@@ -33,6 +34,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Session revocation on logout.
 - Organisation and workspace creation for individual creators, businesses and agencies.
 - Workspace-scoped content brief creation.
+- Workspace brand memory API to create, read and update brand identity, description, tone guidance, words to avoid, visual direction and preferred languages.
 - Celery worker scaffold.
 
 ### Web application
@@ -40,6 +42,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Next.js + TypeScript Creator OS Studio.
 - Landing, registration and sign-in pages.
 - Responsive workspace onboarding and content starter.
+- Private brand memory editor in Studio for each workspace, including English, Sinhala and Tamil preferences.
 - Voice-to-text input using browser speech recognition where supported.
 - Initial voice language choices: English, Sinhala and Tamil.
 - Explicit notice before microphone use. Browser speech providers may process audio; raw audio is not uploaded to Creator OS by this implementation.
@@ -58,15 +61,16 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - GitHub Actions has successfully run Ruff, API tests, ESLint, a Next.js 16 production build and an npm audit with no moderate-or-higher advisories.
 - A PostgreSQL 16 CI job successfully applied migrations 0001–0009 to a fresh database and ran the migration runner a second time to verify idempotency.
 - Real PostgreSQL tests using the restricted API role passed for two-user workspace isolation and rejection of a cross-tenant content write.
-- The end-to-end HTTP test passed registration, CSRF rejection, sign-in, workspace creation, content brief creation, logout and session invalidation (8 API/database tests passed in the integration job).
+- The end-to-end HTTP test covers registration, CSRF rejection, sign-in, workspace creation, brand memory create/read/update, content brief creation, logout and session invalidation.
 - The first HTTP test attempt exposed a FastAPI/OpenTelemetry logger incompatibility; pinning the compatible OpenTelemetry API range resolved it.
 - The full Docker Compose build-and-smoke test passed: PostgreSQL initialisation and migrations completed, the API readiness endpoint responded and the Next.js Studio served its landing page.
+- A local first-run issue exposed a missing Python `packaging` dependency in Celery's Redis transport. The dependency is now explicit, and CI verifies both the Redis transport import and that the worker service is running.
 
 ## Not implemented yet
 
 - Email verification, password reset, MFA and account recovery.
 - Full multilingual UI and spoken AI responses.
-- AI orchestration, content generation, image/video generation and brand memory workflows.
+- AI orchestration, content generation, image/video generation and automatic use of brand memory during generation.
 - Private object storage integration and asset scanning workers.
 - Privacy export/deletion workflows, retention automation and backup-expiration verification.
 - Billing, subscriptions and AI credit accounting.
