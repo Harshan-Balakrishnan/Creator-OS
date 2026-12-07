@@ -1,4 +1,5 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
+import json
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -112,7 +113,7 @@ async def save_settings(
             """),
             {
                 "workspace_id": payload.workspace_id, "user_id": user.id,
-                "enabled": payload.enabled, "topics": __import__("json").dumps(payload.topics),
+                "enabled": payload.enabled, "topics": json.dumps(payload.topics),
                 "regions": __import__("json").dumps(payload.regions),
                 "languages": __import__("json").dumps(payload.languages),
                 "cadence": payload.cadence_minutes, "autonomy": payload.autonomy_mode,
@@ -149,7 +150,7 @@ async def request_scan(
             {"id": run_id, "workspace_id": workspace_id, "user_id": user.id},
         )
     from app.tasks import scan_workspace_task
-    scan_workspace_task.delay(str(run_id), str(workspace_id), str(user.id), "manual")
+    scan_workspace_task.delay(str(run_id), str(workspace_id), str(user.id))
     return {"run_id": str(run_id), "status": "queued"}
 
 
