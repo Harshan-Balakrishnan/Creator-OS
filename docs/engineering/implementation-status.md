@@ -74,10 +74,12 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Real PostgreSQL tests using the restricted API role passed for two-user workspace isolation, rejection of cross-tenant content writes and isolation of AI usage counters.
 - The end-to-end HTTP test covers registration, CSRF rejection, sign-in, workspace creation, brand memory create/read/update, content brief creation/listing, mocked AI draft generation, immutable draft persistence, daily quota enforcement, tenant-isolation checks, logout and session invalidation.
 - AI provider unit tests verify prompt construction, structured output parsing, refusal/empty-output handling, server-side request configuration and `store=false`.
+- Account-scoped Redis rate-limit tests verify that a user remains rate-limited across different IP addresses/devices.
+- The latest feature-branch GitHub Actions run passed all four jobs: API checks, PostgreSQL migration/RLS integration, web checks and the Docker Compose local-stack smoke test.
 - The first HTTP test attempt exposed a FastAPI/OpenTelemetry logger incompatibility; pinning the compatible OpenTelemetry API range resolved it.
 - The full Docker Compose build-and-smoke test passed: PostgreSQL initialisation and migrations completed, the API readiness endpoint responded, the Next.js Studio served its landing page and the Celery worker stayed running.
 - A local first-run issue exposed a missing Python `packaging` dependency in Celery's Redis transport. The dependency is now explicit; CI verifies the Redis transport import and confirms that the worker service stays running.
-- The PostgreSQL integration job passed 10 tests, including brand profile create/read/update, saved-idea listing, duplicate-language validation and cross-workspace privacy checks.
+- The PostgreSQL integration job passed brand profile create/read/update, saved-idea listing, duplicate-language validation, cross-workspace privacy checks and AI usage RLS isolation.
 
 ## Global Intelligence Watchtower groundwork
 
