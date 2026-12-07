@@ -191,9 +191,17 @@ async def generate_brief_draft(
 
     await enforce_rate_limit(
         request,
-        f"ai_generate:{user.id}",
+        "ai_generate_hourly",
         limit=5,
         window_seconds=3600,
+        identity=user.id,
+    )
+    await enforce_rate_limit(
+        request,
+        "ai_generate_daily",
+        limit=settings.ai_user_daily_generation_limit,
+        window_seconds=86400,
+        identity=user.id,
     )
 
     async with engine.begin() as connection:
