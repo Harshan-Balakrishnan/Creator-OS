@@ -1,15 +1,26 @@
+const CONFIGURED_API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
 const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
+  CONFIGURED_API_BASE?.replace(/\/+$/, "") ||
+  (process.env.NODE_ENV === "development" ? "http://localhost:8000/api/v1" : "");
+
+function apiEndpoint(path: string): string {
+  if (!API_BASE) {
+    throw new Error(
+      "Creator OS services are not connected to this preview yet. Your information has not been sent. Please try again after the secure backend is connected.",
+    );
+  }
+  return \`${API_BASE}${path}\`;
+}
 
 function readCookie(name: string): string | null {
   if (typeof document === "undefined") return null;
-  const prefix = `${name}=`;
+  const prefix = \`${name}=\`;
   const item = document.cookie.split("; ").find((entry) => entry.startsWith(prefix));
   return item ? decodeURIComponent(item.slice(prefix.length)) : null;
 }
 
 async function ensureCsrfCookie(): Promise<void> {
-  await fetch(`${API_BASE}/auth/csrf`, {
+  await fetch(apiEndpoint("/auth/csrf"), {
     method: "GET",
     credentials: "include",
     cache: "no-store",
@@ -22,6 +33,7 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
   const headers = new Headers(options.headers);
+  const endpoint = apiEndpoint(path);
 
   if (options.body && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -35,7 +47,7 @@ export async function apiRequest<T>(
     if (csrf) headers.set("X-CSRF-Token", csrf);
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(endpoint, {
     ...options,
     method,
     headers,
