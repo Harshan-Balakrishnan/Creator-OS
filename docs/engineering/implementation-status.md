@@ -23,6 +23,9 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - 0011: workspace-scoped Global Intelligence Watchtower settings, provider registry, discoveries, evidence and run history; row-level security and a bounded scheduled-work claim function.
 - 0012: workspace-scoped daily AI generation request, success/failure and token-usage accounting with row-level security.
 - 0013: expanded creator profile preferences and workspace-isolated proactive idea recommendations with saved/dismissed/converted feedback states.
+- 0014: multi-family source provenance, evidence kinds, source coverage notes and scan diagnostics for news, social and academic providers.
+- 0015: expands research-language preferences to up to 12 codes from the supported 22-language GDELT/Bluesky set.
+- 0016: registers the World Bank Indicators API as an official-data provider and records official indicator observation counts.
 
 ## Implemented application foundation
 
@@ -47,8 +50,13 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Ranked creator idea records with profile-fit rationale, audience value, hook, format/platform/language recommendations, freshness/relevance/confidence scores and exact linked evidence references.
 - Idea feedback endpoints for save/dismiss and conversion into a content brief; conversion is one-time and requires workspace edit permission.
 - Celery worker with a 60-second Celery Beat dispatcher for opted-in research monitoring.
-- GDELT DOC 2.0 metadata discovery adapter; stores headline, article URL, domain and indexed timestamp, not article bodies.
-- Workspace-scoped Watchtower API for settings, manual scans, recent discoveries, evidence links, save/dismiss actions and run history.
+- GDELT DOC 2.0 multilingual news-index adapter; stores headline, article URL, publisher domain, reported country/language and index timestamp, not article bodies.
+- Bluesky public AppView search adapter; stores a bounded sample count, observation window and search link only, never post text, handles or author identifiers. Its geography is explicitly unknown and the sample is not representative.
+- arXiv API adapter; stores descriptive preprint metadata only, labels peer-review status as unverified and enforces the one-request-per-three-seconds limit globally through a shared Redis atomic rate limiter.
+- World Bank Indicators API v2 adapter for mapped GDP, inflation, employment, population, poverty, education, health, internet access, renewable energy, emissions and trade topics. It retains latest available indicator values with year, unit, country/region and series links; these are periodic historical observations, not real-time news.
+- Publisher-domain corroboration counts are calculated only from news-article evidence. Social samples, preprints and official data have distinct evidence kinds and are never counted as independent news publishers.
+- Research preferences support up to 12 languages from a 22-language code set. Region labels are search hints, not guaranteed geographic filters.
+- Workspace-scoped Watchtower API exposes source families, evidence provenance, coverage caveats and run diagnostics including provider failures, social sample size, academic records and official-data records.
 
 ### Web application
 
@@ -60,7 +68,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Saved ideas library with platform and content-format selection.
 - Explicit AI data-sharing consent before generation; users are warned that the saved idea and brand profile are sent to OpenAI.
 - Generated draft library with copy action, carousel slide details, video script details, fact-check reminders, editable fields and version-history timeline.
-- Global Intelligence Watchtower panel with topic/region/language settings, cadence, daily cap, manual/research mode, enable/pause and scan-now controls.
+- Global Intelligence Watchtower panel with topic/region/22-language research preferences, cadence, daily cap, manual/research mode, enable/pause and scan-now controls. Discoveries show evidence families and source limitations.
 - Voice-to-text input using browser speech recognition where supported.
 - Initial voice language choices: English, Sinhala and Tamil.
 - Explicit notice before microphone use. Browser speech providers may process audio; raw audio is not uploaded to Creator OS by this implementation.
@@ -77,10 +85,11 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 ## Validation performed
 
 - GitHub Actions has successfully run Ruff, API tests, ESLint, a Next.js 16 production build and an npm audit with no moderate-or-higher advisories.
-- A PostgreSQL 16 CI job successfully applied migrations 0001–0012 to a fresh database and ran the migration runner a second time to verify idempotency.
+- A PostgreSQL 16 CI job successfully applied migrations 0001–0016 to a fresh database and ran the migration runner a second time to verify idempotency.
 - Real PostgreSQL tests using the restricted API role passed for two-user workspace isolation, rejection of cross-tenant content writes and isolation of AI usage counters.
 - The end-to-end HTTP test covers registration, CSRF rejection, sign-in, workspace creation, brand memory create/read/update, profile-driven idea generation with a mocked provider, idea save/dismiss/convert workflow, content brief creation/listing, mocked AI draft generation, immutable draft persistence, shared daily quota enforcement, tenant-isolation checks, logout and session invalidation.
-- Idea provider unit tests verify profile/history/research prompt context, strict structured output, score validation, exact source reference handling and store=false request configuration.
+- Idea provider unit tests verify profile/history/research prompt context, multi-perspective evidence instructions, strict structured output, score validation, exact source reference handling and store=false request configuration.
+- Intelligence provider tests cover GDELT country/language metadata, privacy-preserving Bluesky aggregates, arXiv preprint metadata and World Bank latest-value/country-region selection.
 - PostgreSQL RLS integration tests verify creator idea rows are isolated between two workspaces and cross-tenant inserts are rejected.
 - AI provider unit tests verify prompt construction, structured output parsing, refusal/empty-output handling, server-side request configuration and `store=false`.
 - Account-scoped Redis rate-limit tests verify that a user remains rate-limited across different IP addresses/devices.
@@ -110,7 +119,7 @@ The endpoint is protected by workspace edit permissions, Redis rate limiting and
 - Email verification, password reset, MFA and account recovery.
 - Full multilingual UI and spoken AI responses.
 - Scheduled automatic idea delivery, advanced AI orchestration, model evaluations, fully automated research-to-draft workflows, image generation and video generation.
-- Additional vetted official and licensed intelligence sources, source-quality review, timezone-aware quiet hours, notification delivery and richer run observability.
+- Additional regional, licensed and platform-approved intelligence sources, independent source-quality review, semantic event clustering, timezone-aware quiet hours, notification delivery and richer run observability. The current four-family source mix is not exhaustive worldwide coverage.
 - Private object storage integration and asset scanning workers.
 - Privacy export/deletion workflows, retention automation and backup-expiration verification.
 - Billing, subscriptions, paid-plan entitlements and payment webhook handling.
