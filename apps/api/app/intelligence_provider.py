@@ -56,7 +56,7 @@ def search_gdelt(topic: str, language: str, limit: int = 10, region: str = "glob
     results = []
     for article in payload.get("articles", [])[:20]:
         url = article.get("url")
-        title = re.sub(r"\\s+", " ", str(article.get("title", ""))).strip()
+        title = re.sub(r"\s+", " ", str(article.get("title", ""))).strip()
         if not isinstance(url, str) or not url.startswith(("https://", "http://")):
             continue
         if len(title) < 3 or len(title) > 600:
@@ -164,16 +164,16 @@ def search_arxiv(topic: str, limit: int = 5) -> list[dict]:
     xml_text = xml_payload.decode("utf-8", errors="replace")
 
     def atom_text(entry: str, tag: str) -> str:
-        match = re.search(rf"<{tag}(?:\\s[^>]*)?>(.*?)</{tag}>", entry, flags=re.DOTALL)
+        match = re.search(rf"<{tag}(?:\s[^>]*)?>(.*?)</{tag}>", entry, flags=re.DOTALL)
         if not match:
             return ""
         raw_text = re.sub(r"<[^>]+>", "", match.group(1))
         return unescape(raw_text).strip()
 
     results = []
-    entries = re.findall(r"<entry(?:\\s[^>]*)?>(.*?)</entry>", xml_text, flags=re.DOTALL)
+    entries = re.findall(r"<entry(?:\s[^>]*)?>(.*?)</entry>", xml_text, flags=re.DOTALL)
     for entry in entries[:10]:
-        title = re.sub(r"\\s+", " ", atom_text(entry, "title")).strip()
+        title = re.sub(r"\s+", " ", atom_text(entry, "title")).strip()
         article_url = atom_text(entry, "id")
         published = atom_text(entry, "published")
         if not title or len(title) > 600 or not article_url.startswith("https://arxiv.org/abs/"):
