@@ -4,7 +4,7 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import text
 
 from app.ai_provider import (
@@ -44,6 +44,18 @@ class UpdateDraftRequest(BaseModel):
     call_to_action: str | None = Field(default=None, max_length=600)
     hashtags: list[str] | None = Field(default=None, max_length=15)
     script: str | None = Field(default=None, max_length=8000)
+
+    @field_validator("hashtags")
+    @classmethod
+    def validate_hashtags(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return value
+        normalized = [tag.strip() for tag in value]
+        if any(not tag or len(tag) > 80 for tag in normalized):
+            raise ValueError("Each hashtag must contain 1–80 characters.")
+        if len({tag.casefold() for tag in normalized}) != len(normalized):
+            raise ValueError("Hashtags must not contain duplicates.")
+        return normalized
 
     @model_validator(mode="after")
     def reject_explicit_nulls(self):
