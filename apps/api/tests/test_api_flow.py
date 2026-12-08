@@ -214,6 +214,13 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         )
         assert null_edit.status_code == 422
 
+        invalid_hashtags = client.patch(
+            f"/api/v1/content/items/{content_item_id}",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={"hashtags": ["#Creator", "#creator"]},
+        )
+        assert invalid_hashtags.status_code == 422
+
         quota_response = client.post(
             f"/api/v1/content/briefs/{brief_id}/generate",
             headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
