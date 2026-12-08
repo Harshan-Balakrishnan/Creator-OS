@@ -249,6 +249,7 @@ async def list_creator_ideas(
                 "    AND e.workspace_id = i.workspace_id"
                 ") source_data ON TRUE "
                 "WHERE i.workspace_id = :workspace_id AND i.workflow_state <> 'dismissed' "
+                "AND (i.expires_at IS NULL OR i.expires_at > now() OR i.workflow_state IN ('saved','converted')) "
                 "ORDER BY i.generated_at DESC, i.priority_score DESC LIMIT :limit"
             ),
             {"workspace_id": workspace_id, "limit": limit},
