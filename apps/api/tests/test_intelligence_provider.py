@@ -129,3 +129,77 @@ def test_arxiv_search_returns_descriptive_preprint_metadata_only(monkeypatch) ->
     assert records[0]["domain"] == "arxiv.org"
     assert records[0]["metadata"]["peer_review_status"] == "not_verified"
     assert "abstract" not in records[0]
+
+
+def test_world_bank_source_uses_latest_official_values_and_requested_regions(monkeypatch) -> None:
+    payload = [
+        {"pages": 1},
+        [
+            {
+                "country": {"value": "World"},
+                "countryiso3code": "WLD",
+                "date": "2023",
+                "value": 4.1,
+                "unit": "",
+            },
+            {
+                "country": {"value": "World"},
+                "countryiso3code": "WLD",
+                "date": "2024",
+                "value": 3.2,
+                "unit": "",
+            },
+            {
+                "country": {"value": "South Asia"},
+                "countryiso3code": "SAS",
+                "date": "2024",
+                "value": 5.4,
+                "unit": "",
+            },
+            {
+                "country": {"value": "Sri Lanka"},
+                "countryiso3code": "LKA",
+                "date": "2024",
+                "value": 2.1,
+                "unit": "",
+            },
+            {
+                "country": {"value": "India"},
+                "countryiso3code": "IND",
+                "date": "2024",
+                "value": 4.7,
+                "unit": "",
+            },
+        ],
+    ]
+
+    class FakeResponse:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def read(self, limit):
+            return json.dumps(payload).encode("utf-8")
+
+    monkeypatch.setattr(
+        "app.intelligence_provider.urlopen",
+        lambda request, timeout: FakeResponse(),
+    )
+
+    records = search_worldbank("inflation and cost of living", ["global", "Sri Lanka"], 12)
+
+    assert {record["metadata"]["country_or_region_code"] for record in records} == {"WLD", "SAS", "LKA"}
+    world = next(record for record in records if record["source_country"] == "World")
+    assert world["metadata"]["data_year"] == "2024"
+    assert world["metadata"]["value"] == 3.2
+    assert world["provider_key"] == "worldbank_api"
+    assert world["evidence_kind"] == "official_data"
+    assert world["metadata"]["latest_available_year_may_lag"] is True
+
+
+def test_world_bank_source_skips_topics_without_mapped_indicators() -> None:
+    assert search_worldbank("creator storytelling", ["global"], 10) == []
