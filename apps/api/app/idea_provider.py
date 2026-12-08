@@ -20,6 +20,8 @@ IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
     "properties": {
         "ideas": {
             "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
             "items": {
                 "type": "object",
                 "properties": {
@@ -32,7 +34,7 @@ IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
                     "language": {"type": "string", "enum": list(LANGUAGES)},
                     "hook": {"type": "string"},
                     "timing_reason": {"type": "string"},
-                    "source_refs": {"type": "array", "items": {"type": "string"}},
+                    "source_refs": {"type": "array", "maxItems": 8, "items": {"type": "string"}},
                     "relevance_score": {"type": "integer", "minimum": 0, "maximum": 100},
                     "freshness_score": {"type": "integer", "minimum": 0, "maximum": 100},
                     "confidence_score": {"type": "integer", "minimum": 0, "maximum": 100},
