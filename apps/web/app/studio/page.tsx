@@ -1123,6 +1123,7 @@ export default function StudioPage() {
                             ...(item.source_families.includes("news") ? ["News headlines are discovery leads, not fact verification"] : []),
                             ...(item.source_families.includes("social") ? ["Public social samples are not representative or geographically verified"] : []),
                             ...(item.source_families.includes("academic") ? ["Academic preprints are not necessarily peer reviewed"] : []),
+                            ...(item.source_families.includes("official_data") ? ["Official indicator data is historical or periodic; latest year may lag and definitions can vary"] : []),
                           ].join(" · ") || "Source metadata only; independently verify important claims"}
                         </p>
                         {item.evidence.slice(0, 4).map((evidence) => (
