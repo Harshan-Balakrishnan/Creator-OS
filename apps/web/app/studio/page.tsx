@@ -89,16 +89,6 @@ function DraftEditor({ item, onSaved }: { item: ContentItem; onSaved: () => Prom
   const [showVersions, setShowVersions] = useState(false);
   const [loadingVersions, setLoadingVersions] = useState(false);
 
-  useEffect(() => {
-    setTitle(item.title);
-    setHook(item.hook);
-    setCaption(item.caption);
-    setBody(item.body);
-    setCallToAction(item.call_to_action);
-    setHashtags(item.hashtags.join(" "));
-    setScript(item.script);
-  }, [item.version_id, item.title, item.hook, item.caption, item.body, item.call_to_action, item.hashtags, item.script]);
-
   async function save() {
     setSaving(true);
     setMessage("");
@@ -874,7 +864,7 @@ export default function StudioPage() {
                     {item.metadata.fact_check_notes?.length ? (
                       <div className="generated-draft__checks"><strong>Claims to verify before publishing</strong><ul>{item.metadata.fact_check_notes.map((note, index) => <li key={index}>{note}</li>)}</ul></div>
                     ) : null}
-                    <DraftEditor key={item.id} item={item} onSaved={() => refreshContentItems(selectedWorkspace)} />
+                    <DraftEditor key={item.version_id} item={item} onSaved={() => refreshContentItems(selectedWorkspace)} />
                     {item.hashtags.length > 0 && <p className="generated-draft__hashtags">{item.hashtags.join(" ")}</p>}
                     <div className="generated-draft__footer">
                       <span><ShieldCheck size={13} /> Draft only · Not published</span>
