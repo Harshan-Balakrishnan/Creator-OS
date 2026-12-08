@@ -5,6 +5,7 @@ from app.intelligence_provider import (
     search_arxiv,
     search_bluesky,
     search_gdelt,
+    search_worldbank,
 )
 
 
