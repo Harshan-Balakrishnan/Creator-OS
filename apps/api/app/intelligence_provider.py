@@ -2,9 +2,9 @@ import hashlib
 import json
 import re
 from datetime import UTC, datetime
-from xml.etree import ElementTree
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+from xml.etree import ElementTree
 
 
 GDELT_LANGUAGE_NAMES = {
