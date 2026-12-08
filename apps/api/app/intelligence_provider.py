@@ -235,7 +235,7 @@ def search_worldbank(topic: str, regions: list[str], limit: int = 12) -> list[di
     include_global = any(region in {"global", "world", "worldwide"} for region in region_queries)
     results = []
     for indicator_id, indicator_name in matches:
-        def fetch_page(page: int) -> list:
+        def fetch_page(page: int) -> tuple[dict, list]:
             params = urlencode({
                 "format": "json",
                 "date": "2020:2026",
@@ -255,25 +255,20 @@ def search_worldbank(topic: str, regions: list[str], limit: int = 12) -> list[di
                     raise RuntimeError("source_unavailable")
                 response_payload = json.loads(response.read(2_000_000))
             if not isinstance(response_payload, list) or len(response_payload) < 2:
-                return []
-            return response_payload[1] if isinstance(response_payload[1], list) else []
+                return {}, []
+            metadata = response_payload[0] if isinstance(response_payload[0], dict) else {}
+            observations = response_payload[1] if isinstance(response_payload[1], list) else []
+            return metadata, observations
 
-        first_page = fetch_page(1)
-        metadata_request = Request(
-            f"https://api.worldbank.org/v2/country/all/indicator/{indicator_id}?format=json&date=2020%3A2026&per_page=1000",
-            headers={"User-Agent": "CreatorOS/0.3 (+https://github.com/Harshan-Balakrishnan/Creator-OS)", "Accept": "application/json"},
-        )
-        with urlopen(metadata_request, timeout=20) as response:
-            metadata_payload = json.loads(response.read(2_000_000))
-        page_count = 1
-        if isinstance(metadata_payload, list) and metadata_payload and isinstance(metadata_payload[0], dict):
-            try:
-                page_count = min(max(int(metadata_payload[0].get("pages") or 1), 1), 3)
-            except (TypeError, ValueError):
-                page_count = 1
+        page_metadata, first_page = fetch_page(1)
+        try:
+            page_count = min(max(int(page_metadata.get("pages") or 1), 1), 3)
+        except (TypeError, ValueError):
+            page_count = 1
         observations = list(first_page)
         for page in range(2, page_count + 1):
-            observations.extend(fetch_page(page))
+            _, next_page = fetch_page(page)
+            observations.extend(next_page)
 
         latest_by_country: dict[str, dict] = {}
         for observation in observations:
