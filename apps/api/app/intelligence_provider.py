@@ -1,10 +1,10 @@
 import hashlib
 import json
 import re
+import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
-from xml.etree import ElementTree
 
 
 GDELT_LANGUAGE_NAMES = {
@@ -161,7 +161,7 @@ def search_arxiv(topic: str, limit: int = 5) -> list[dict]:
         if response.status != 200:
             raise RuntimeError("source_unavailable")
         xml_payload = response.read(1_500_000)
-    root = ElementTree.fromstring(xml_payload)
+    root = ET.fromstring(xml_payload)
     ns = {"atom": "http://www.w3.org/2005/Atom"}
     results = []
     for entry in root.findall("atom:entry", ns)[:10]:
