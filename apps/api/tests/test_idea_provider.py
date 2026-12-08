@@ -73,7 +73,7 @@ def test_idea_prompt_uses_profile_preferences_history_and_research_evidence() ->
     assert "not a representative poll" in prompt
     assert "preprints" in prompt
     assert "syndicated copies are not independent" in prompt
-    assert "scores are editorial estimates" in prompt
+    assert "Scores are editorial estimates" in prompt
 
 
 def test_creator_idea_rejects_unexpected_fields_and_out_of_range_scores() -> None:
