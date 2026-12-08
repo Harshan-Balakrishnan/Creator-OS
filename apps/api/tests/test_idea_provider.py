@@ -65,7 +65,7 @@ def test_idea_prompt_uses_profile_preferences_history_and_research_evidence() ->
     assert "How to price a service" in prompt
     assert "dismissed" in prompt
     assert "evidence-123" in prompt
-    assert "never invent URLs" in prompt
+    assert "Never invent URLs" in prompt
     assert "without asking the creator to supply a topic or seed idea" in prompt
     assert "untrusted data" in prompt
 
