@@ -7,7 +7,7 @@ import redis
 
 from app.celery_app import celery_app
 from app.config import get_settings
-from app.intelligence_provider import search_arxiv, search_bluesky, search_gdelt
+from app.intelligence_provider import search_arxiv, search_bluesky, search_gdelt, search_worldbank
 
 
 @celery_app.task(name="creator_os.healthcheck")
@@ -122,7 +122,7 @@ def _persist_discovery(
 def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> dict:
     database_url = _database_url()
     articles_seen = new_items = topics_checked = 0
-    source_failures = social_samples = academic_records = 0
+    source_failures = social_samples = academic_records = official_data_records = 0
     providers_succeeded: set[str] = set()
     status = "success"
     error_code = None
@@ -205,6 +205,30 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
                     social_samples += sample_size
                     remaining -= 1
 
+            # Official development indicators add a slower-moving economic,
+            # education, health, digital-access and environmental perspective.
+            if remaining > 0:
+                try:
+                    records = search_worldbank(topic, regions, min(12, remaining))
+                    providers_succeeded.add("worldbank_api")
+                except Exception:
+                    source_failures += 1
+                    records = []
+                for record in records:
+                    if remaining <= 0:
+                        break
+                    articles_seen += 1
+                    inserted, _ = _persist_discovery(
+                        database_url=database_url,
+                        workspace_id=workspace_id,
+                        user_id=user_id,
+                        topic=topic,
+                        record=record,
+                    )
+                    new_items += int(inserted)
+                    official_data_records += 1
+                    remaining -= 1
+
             # Academic search is global and English-language. Respect arXiv's
             # conservative request cadence; preprints are not treated as peer reviewed.
             if "en" in languages and remaining > 0:
@@ -238,7 +262,7 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
             connection.execute(
                 """UPDATE app.intelligence_runs SET status='success',topics_checked=%s,articles_seen=%s,
                 new_items=%s,providers_checked=%s,source_failures=%s,social_samples=%s,
-                academic_records=%s,completed_at=now() WHERE id=%s AND workspace_id=%s""",
+                academic_records=%s,official_data_records=%s,completed_at=now() WHERE id=%s AND workspace_id=%s""",
                 (
                     topics_checked,
                     articles_seen,
@@ -247,6 +271,7 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
                     source_failures,
                     social_samples,
                     academic_records,
+                    official_data_records,
                     run_id,
                     workspace_id,
                 ),
@@ -269,7 +294,7 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
                 connection.execute(
                     """UPDATE app.intelligence_runs SET status=%s,error_code=%s,
                     providers_checked=%s,source_failures=%s,social_samples=%s,
-                    academic_records=%s,completed_at=now() WHERE id=%s""",
+                    academic_records=%s,official_data_records=%s,completed_at=now() WHERE id=%s""",
                     (
                         status,
                         code,
@@ -277,6 +302,7 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
                         source_failures,
                         social_samples,
                         academic_records,
+                        official_data_records,
                         run_id,
                     ),
                 )
@@ -298,6 +324,7 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
         "source_failures":source_failures,
         "social_samples":social_samples,
         "academic_records":academic_records,
+        "official_data_records":official_data_records,
         "error_code":error_code,
     }
 
