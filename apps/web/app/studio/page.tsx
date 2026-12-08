@@ -864,6 +864,13 @@ export default function StudioPage() {
                     {item.metadata.fact_check_notes?.length ? (
                       <div className="generated-draft__checks"><strong>Claims to verify before publishing</strong><ul>{item.metadata.fact_check_notes.map((note, index) => <li key={index}>{note}</li>)}</ul></div>
                     ) : null}
+                    {item.call_to_action && <p className="generated-draft__cta"><strong>Suggested action:</strong> {item.call_to_action}</p>}
+                    {item.metadata.alternative_hooks?.length ? (
+                      <details><summary>{item.metadata.alternative_hooks.length} alternative hooks</summary>
+                        <ul>{item.metadata.alternative_hooks.map((hook, index) => <li key={index}>{hook}</li>)}</ul>
+                      </details>
+                    ) : null}
+                    {item.metadata.creative_direction && <p className="generated-draft__visual"><strong>Visual direction:</strong> {item.metadata.creative_direction}</p>}
                     <DraftEditor key={item.version_id} item={item} onSaved={() => refreshContentItems(selectedWorkspace)} />
                     {item.hashtags.length > 0 && <p className="generated-draft__hashtags">{item.hashtags.join(" ")}</p>}
                     <div className="generated-draft__footer">
