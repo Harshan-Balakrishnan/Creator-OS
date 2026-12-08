@@ -137,7 +137,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
                         language="en",
                         hook="Opening your first business? Check these five things first.",
                         timing_reason="Evergreen educational idea based on the saved profile.",
-                        source_refs=[],
+                        source_refs=["not-a-real-evidence-id"],
                         relevance_score=94,
                         freshness_score=62,
                         confidence_score=91,
@@ -163,12 +163,14 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert len(idea_generation.json()["ideas"]) == 1
         assert idea_generation.json()["ideas"][0]["target_platform"] == "facebook"
         assert idea_generation.json()["ideas"][0]["priority_score"] > 0
+        assert idea_generation.json()["ideas"][0]["source_refs"] == []
         creator_idea_id = idea_generation.json()["ideas"][0]["id"]
 
         idea_list = client.get(f"/api/v1/ideas?workspace_id={workspace_id}")
         assert idea_list.status_code == 200
         assert len(idea_list.json()["ideas"]) == 1
         assert idea_list.json()["ideas"][0]["workflow_state"] == "suggested"
+        assert idea_list.json()["ideas"][0]["sources"] == []
 
         save_idea = client.patch(
             f"/api/v1/ideas/{creator_idea_id}?workspace_id={workspace_id}&state=saved",
