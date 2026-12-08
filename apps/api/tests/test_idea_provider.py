@@ -68,6 +68,12 @@ def test_idea_prompt_uses_profile_preferences_history_and_research_evidence() ->
     assert "Never invent URLs" in prompt
     assert "without asking the creator to supply a topic or seed idea" in prompt
     assert "untrusted data" in prompt
+    assert "global, evidence-led creator strategist" in prompt
+    assert "alternative interpretations" in prompt
+    assert "not a representative poll" in prompt
+    assert "preprints" in prompt
+    assert "syndicated copies are not independent" in prompt
+    assert "scores are editorial estimates" in prompt
 
 
 def test_creator_idea_rejects_unexpected_fields_and_out_of_range_scores() -> None:
