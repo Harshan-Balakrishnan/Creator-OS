@@ -4,7 +4,7 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import text
 
 from app.ai_provider import (
@@ -35,7 +35,7 @@ class GenerateDraftRequest(BaseModel):
 
 
 class UpdateDraftRequest(BaseModel):
-    model_config = {"extra": "forbid"}
+    model_config = ConfigDict(extra="forbid")
 
     title: str | None = Field(default=None, min_length=2, max_length=160)
     hook: str | None = Field(default=None, max_length=300)
@@ -45,9 +45,12 @@ class UpdateDraftRequest(BaseModel):
     hashtags: list[str] | None = Field(default=None, max_length=15)
     script: str | None = Field(default=None, max_length=8000)
 
-    @classmethod
-    def validate_non_empty(cls, values):
-        return values
+    @model_validator(mode="after")
+    def reject_explicit_nulls(self):
+        for field_name in self.model_fields_set:
+            if getattr(self, field_name) is None:
+                raise ValueError(f"{field_name} cannot be null.")
+        return self
 
 
 def _brief_payload(row) -> dict[str, Any]:
