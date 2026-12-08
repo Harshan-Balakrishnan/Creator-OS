@@ -333,7 +333,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
                 "enabled": True,
                 "topics": ["Artificial intelligence", "Small business"],
                 "regions": ["global", "Sri Lanka"],
-                "languages": ["en", "si"],
+                "languages": ["en", "si", "ta", "hi", "ar", "fr"],
                 "cadence_minutes": 360,
                 "autonomy_mode": "research",
                 "max_items_per_day": 30,
@@ -342,6 +342,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert watch_save.status_code == 200, watch_save.text
         assert watch_save.json()["settings"]["enabled"] is True
         assert watch_save.json()["settings"]["autonomy_mode"] == "research"
+        assert watch_save.json()["settings"]["languages"] == ["en", "si", "ta", "hi", "ar", "fr"]
 
         watch_read = client.get(f"/api/v1/intelligence/settings?workspace_id={workspace_id}")
         assert watch_read.status_code == 200
