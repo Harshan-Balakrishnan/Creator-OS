@@ -91,7 +91,7 @@ type CreatorIdea = {
 };
 
 function parsePreferenceList(value: string, lowercase = false): string[] {
-  const entries = value.split(/[,\\n]/).map((entry) => entry.trim()).filter(Boolean);
+  const entries = value.split(/[,\n]/).map((entry) => entry.trim()).filter(Boolean);
   const normalized = lowercase ? entries.map((entry) => entry.toLowerCase()) : entries;
   return [...new Set(normalized)].slice(0, 20);
 }
@@ -694,6 +694,7 @@ export default function StudioPage() {
         <nav className="studio-nav" aria-label="Studio navigation">
           <a className="studio-nav__item studio-nav__item--active" href="#overview"><LayoutDashboard size={18} /> Overview</a>
           <a className="studio-nav__item" href="#brand-memory"><ShieldCheck size={18} /> Brand memory</a>
+          <a className="studio-nav__item" href="#idea-engine"><Sparkles size={18} /> Ideas for you</a>
           <a className="studio-nav__item" href="#create"><Sparkles size={18} /> Create content</a>
           <a className="studio-nav__item" href="#saved-ideas"><LayoutDashboard size={18} /> Saved ideas</a>
           <a className="studio-nav__item" href="#global-intelligence"><Globe2 size={18} /> Global intelligence</a>
@@ -712,6 +713,7 @@ export default function StudioPage() {
         <a href="#overview"><LayoutDashboard /><span>Home</span></a>
         <a href="#create"><Sparkles /><span>Create</span></a>
         <a href="#brand-memory"><ShieldCheck /><span>Brand</span></a>
+        <a href="#idea-engine"><Sparkles /><span>Ideas</span></a>
         <a href="#global-intelligence"><Globe2 /><span>Explore</span></a>
         <a href="#saved-ideas"><Bookmark /><span>Library</span></a>
       </nav>
@@ -810,6 +812,33 @@ export default function StudioPage() {
                     <textarea className="brand-textarea" value={brandDescription} onChange={(event) => setBrandDescription(event.target.value)} rows={3} maxLength={2000} placeholder="Describe your page, business, audience or the value you provide." />
                   </label>
                   <div className="field-row">
+                    <label>Your niche <span className="field-hint">Required for personalised ideas</span>
+                      <input value={brandNiche} onChange={(event) => setBrandNiche(event.target.value)} maxLength={300} placeholder="e.g. personal finance, education, food, technology" />
+                    </label>
+                    <label>Who is your target audience? <span className="field-hint">Required for personalised ideas</span>
+                      <input value={brandAudience} onChange={(event) => setBrandAudience(event.target.value)} maxLength={1200} placeholder="e.g. first-time entrepreneurs in Sri Lanka" />
+                    </label>
+                  </div>
+                  <div className="field-row">
+                    <label>Your goals (comma separated)
+                      <input value={brandGoals} onChange={(event) => setBrandGoals(event.target.value)} maxLength={1200} placeholder="education, community, awareness, leads" />
+                    </label>
+                    <label>Your regular content pillars (comma separated)
+                      <input value={brandPillars} onChange={(event) => setBrandPillars(event.target.value)} maxLength={1200} placeholder="tutorials, behind the scenes, customer stories" />
+                    </label>
+                  </div>
+                  <div className="field-row">
+                    <label>Preferred platforms (facebook, instagram, youtube, tiktok, linkedin, x)
+                      <input value={brandPlatforms} onChange={(event) => setBrandPlatforms(event.target.value)} maxLength={500} placeholder="facebook, instagram" />
+                    </label>
+                    <label>Preferred formats (carousel, reel, video, text_post, image_post, story, article, other)
+                      <input value={brandFormats} onChange={(event) => setBrandFormats(event.target.value)} maxLength={500} placeholder="carousel, reel, text_post" />
+                    </label>
+                  </div>
+                  <label>Topics or subjects to avoid (comma separated)
+                    <input value={brandAvoidTopics} onChange={(event) => setBrandAvoidTopics(event.target.value)} maxLength={1200} placeholder="political persuasion, unverified health claims, competitor attacks" />
+                  </label>
+                  <div className="field-row">
                     <label>How should your content sound?
                       <textarea className="brand-textarea" value={brandTone} onChange={(event) => setBrandTone(event.target.value)} rows={3} maxLength={500} placeholder="Friendly, simple, confident, funny, educational…" />
                     </label>
@@ -849,6 +878,86 @@ export default function StudioPage() {
                   </div>
                 </form>
               )}
+            </section>
+
+            <section className="create-card" id="idea-engine">
+              <div className="create-card__heading">
+                <div><span className="eyebrow">PROACTIVE CREATOR INTELLIGENCE</span><h2>Ideas selected for your creator profile</h2></div>
+                <span className="step-pill">{creatorIdeas.length} SUGGESTIONS</span>
+              </div>
+              <p className="brand-memory-intro">
+                You do not need to enter a topic. Creator OS uses your niche, audience, goals, content pillars, platform and language preferences, recent drafts and available research to recommend what to create next.
+              </p>
+              <label className="ai-consent">
+                <input type="checkbox" checked={ideaConsent} onChange={(event) => setIdeaConsent(event.target.checked)} />
+                <span>
+                  I agree to send my saved creator profile, preferences, recent content history and available research headlines to OpenAI to generate personalised ideas. Ideas remain private and are never published automatically.
+                </span>
+              </label>
+              <div className="create-card__footer">
+                <span><ShieldCheck size={16} /> Your profile and feedback stay within this workspace.</span>
+                <button type="button" className="button" disabled={!ideaConsent || !brandNiche.trim() || !brandAudience.trim() || generatingCreatorIdeas} onClick={() => void generateCreatorIdeas()}>
+                  {generatingCreatorIdeas ? "Thinking about your next ideas…" : "Generate ideas for me"} <Sparkles size={17} />
+                </button>
+              </div>
+              {(!brandNiche.trim() || !brandAudience.trim()) && (
+                <p className="inline-message">Complete your niche and target audience in Brand memory to unlock personalised recommendations.</p>
+              )}
+              {ideaMessage && <p className="inline-message" role="status">{ideaMessage}</p>}
+              <div className="creator-ideas-list">
+                {loadingCreatorIdeas ? (
+                  <p className="inline-message" role="status">Loading your personalised ideas…</p>
+                ) : creatorIdeas.length === 0 ? (
+                  <div className="idea-empty-state">
+                    <Sparkles size={24} />
+                    <strong>Your idea strategist is ready.</strong>
+                    <p>Once your profile is complete and you approve AI processing, Creator OS can suggest ideas without you having to provide a topic.</p>
+                  </div>
+                ) : creatorIdeas.map((item) => (
+                  <article className="creator-idea" key={item.id}>
+                    <div className="creator-idea__top">
+                      <div>
+                        <span className="eyebrow">IDEA {item.batch_rank} · {item.target_platform} · {item.content_format.replaceAll("_", " ")}</span>
+                        <h3>{item.title}</h3>
+                      </div>
+                      <span className="idea-score">{item.priority_score}/100 match</span>
+                    </div>
+                    <p className="creator-idea__concept">{item.concept}</p>
+                    <div className="creator-idea__reason">
+                      <strong>Why this fits your profile</strong>
+                      <p>{item.why_it_fits}</p>
+                    </div>
+                    <div className="creator-idea__reason">
+                      <strong>Value for your audience</strong>
+                      <p>{item.audience_value}</p>
+                    </div>
+                    <blockquote className="creator-idea__hook">{item.hook}</blockquote>
+                    {item.timing_reason && <p className="creator-idea__timing">{item.timing_reason}</p>}
+                    <div className="creator-idea__scores">
+                      <span>Relevance {item.relevance_score}</span>
+                      <span>Freshness {item.freshness_score}</span>
+                      <span>Confidence {item.confidence_score}</span>
+                      <span>{item.language.toUpperCase()}</span>
+                    </div>
+                    {item.sources.length > 0 && (
+                      <div className="creator-idea__sources">
+                        <strong>Research references</strong>
+                        {item.sources.map((source) => (
+                          <a key={source.id} href={source.url} target="_blank" rel="noreferrer">{source.domain} · {source.title} <ExternalLink size={12} /></a>
+                        ))}
+                      </div>
+                    )}
+                    <div className="creator-idea__actions">
+                      <span className="saved-idea__status">{item.workflow_state}</span>
+                      <button type="button" disabled={updatingIdeaId === item.id || item.workflow_state === "converted"} onClick={() => void updateCreatorIdea(item.id, "saved")}>Save idea</button>
+                      <button type="button" disabled={updatingIdeaId === item.id || item.workflow_state === "converted"} onClick={() => void updateCreatorIdea(item.id, "dismissed")}>Not for me</button>
+                      <button type="button" className="button button--small" disabled={updatingIdeaId === item.id || item.workflow_state === "converted"} onClick={() => void convertCreatorIdea(item.id)}>
+                        {updatingIdeaId === item.id ? "Working…" : item.workflow_state === "converted" ? "Added to library" : "Use this idea"} <ArrowRight size={14} />
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
             </section>
 
             <section className="create-card" id="create">
