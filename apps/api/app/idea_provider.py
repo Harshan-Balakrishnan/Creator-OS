@@ -152,6 +152,7 @@ def build_idea_prompt(
         + json.dumps(context, ensure_ascii=False, separators=(",", ":"))
     )
 
+
 async def generate_creator_ideas(
     *,
     profile: dict[str, Any],
