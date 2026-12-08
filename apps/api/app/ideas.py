@@ -1,18 +1,19 @@
 import json
 import re
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 
+from app.ai_provider import AIProviderError
 from app.auth import AuthenticatedUser, get_current_user, require_authenticated_csrf
 from app.config import get_settings
 from app.db import engine, set_user_context
 from app.idea_provider import IDEA_PROMPT_VERSION, AIIdeaGenerationResult, generate_creator_ideas
 from app.rate_limit import enforce_rate_limit
-from app.ai_provider import AIProviderError
 
 router = APIRouter(prefix="/api/v1/ideas", tags=["proactive creator ideas"])
 settings = get_settings()
@@ -20,7 +21,7 @@ settings = get_settings()
 
 class GenerateIdeasRequest(BaseModel):
     workspace_id: UUID
-    consent: bool
+    consent: Literal[True]
     count: int = Field(default=5, ge=3, le=8)
 
 
