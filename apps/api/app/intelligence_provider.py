@@ -235,14 +235,14 @@ def search_worldbank(topic: str, regions: list[str], limit: int = 12) -> list[di
     include_global = any(region in {"global", "world", "worldwide"} for region in region_queries)
     results = []
     for indicator_id, indicator_name in matches:
-        def fetch_page(page: int) -> tuple[dict, list]:
+        def fetch_page(page: int, current_indicator_id: str = indicator_id) -> tuple[dict, list]:
             params = urlencode({
                 "format": "json",
                 "date": "2020:2026",
                 "per_page": 1000,
                 "page": page,
             })
-            url = f"https://api.worldbank.org/v2/country/all/indicator/{indicator_id}?{params}"
+            url = f"https://api.worldbank.org/v2/country/all/indicator/{current_indicator_id}?{params}"
             request = Request(
                 url,
                 headers={
