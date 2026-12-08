@@ -39,6 +39,8 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - OpenAI Responses API adapter for structured text drafts, with server-side secret handling, explicit consent at the UI, output validation and safe provider error mapping.
 - Draft generation endpoint that loads the saved brief and brand profile, enforces workspace edit permission, account-scoped Redis hourly/daily request throttling and an atomic daily workspace quota, then saves an immutable content version.
 - Daily usage tracking for successful/failed requests and input/output tokens; no provider API key or raw request headers are stored.
+- Draft editing creates a new immutable content version, updates the current-version pointer under a row lock and preserves the previous version.
+- Version-history endpoint returns the workspace-authorized version timeline; edits are limited to private draft status.
 - Workspace brand memory API to create, read and update brand identity, description, tone guidance, words to avoid, visual direction and preferred languages.
 - Celery worker with a 60-second Celery Beat dispatcher for opted-in research monitoring.
 - GDELT DOC 2.0 metadata discovery adapter; stores headline, article URL, domain and indexed timestamp, not article bodies.
@@ -52,7 +54,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Private brand memory editor in Studio for each workspace, including English, Sinhala and Tamil preferences.
 - Saved ideas library with platform and content-format selection.
 - Explicit AI data-sharing consent before generation; users are warned that the saved idea and brand profile are sent to OpenAI.
-- Generated draft library with copy action, carousel slide details, video script details and fact-check reminders.
+- Generated draft library with copy action, carousel slide details, video script details, fact-check reminders, editable fields and version-history timeline.
 - Global Intelligence Watchtower panel with topic/region/language settings, cadence, daily cap, manual/research mode, enable/pause and scan-now controls.
 - Voice-to-text input using browser speech recognition where supported.
 - Initial voice language choices: English, Sinhala and Tamil.
