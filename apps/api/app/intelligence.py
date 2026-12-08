@@ -253,7 +253,7 @@ async def list_runs(
         result = await connection.execute(
             text("""
                 SELECT id, trigger_type, status, topics_checked, articles_seen, new_items,
-                       providers_checked,source_failures,social_samples,academic_records,
+                       providers_checked,source_failures,social_samples,academic_records,official_data_records,
                        error_code, started_at, completed_at
                 FROM app.intelligence_runs WHERE workspace_id=:id
                 ORDER BY started_at DESC LIMIT 10
@@ -266,7 +266,8 @@ async def list_runs(
         "topics_checked": row["topics_checked"], "articles_seen": row["articles_seen"],
         "new_items": row["new_items"], "providers_checked": row["providers_checked"],
         "source_failures": row["source_failures"], "social_samples": row["social_samples"],
-        "academic_records": row["academic_records"], "error_code": row["error_code"],
+        "academic_records": row["academic_records"], "official_data_records": row["official_data_records"],
+        "error_code": row["error_code"],
         "started_at": row["started_at"].isoformat(),
         "completed_at": row["completed_at"].isoformat() if row["completed_at"] else None,
     } for row in rows]}
