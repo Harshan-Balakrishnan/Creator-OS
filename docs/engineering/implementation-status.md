@@ -22,6 +22,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - 0010: one durable brand memory profile per workspace.
 - 0011: workspace-scoped Global Intelligence Watchtower settings, provider registry, discoveries, evidence and run history; row-level security and a bounded scheduled-work claim function.
 - 0012: workspace-scoped daily AI generation request, success/failure and token-usage accounting with row-level security.
+- 0013: expanded creator profile preferences and workspace-isolated proactive idea recommendations with saved/dismissed/converted feedback states.
 
 ## Implemented application foundation
 
@@ -41,7 +42,10 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Daily usage tracking for successful/failed requests and input/output tokens; no provider API key or raw request headers are stored.
 - Draft editing creates a new immutable content version, updates the current-version pointer under a row lock and preserves the previous version.
 - Version-history endpoint returns the workspace-authorized version timeline; edits are limited to private draft status.
-- Workspace brand memory API to create, read and update brand identity, description, tone guidance, words to avoid, visual direction and preferred languages.
+- Workspace brand memory API to create, read and update brand identity, description, niche, target audience, goals, content pillars, preferred platforms/formats/languages, avoided topics, tone guidance, words to avoid and visual direction.
+- Profile-driven idea generation API that does not require a user-supplied topic; it combines the creator profile, recent briefs/drafts, previous idea feedback and recent Watchtower evidence metadata.
+- Ranked creator idea records with profile-fit rationale, audience value, hook, format/platform/language recommendations, freshness/relevance/confidence scores and exact linked evidence references.
+- Idea feedback endpoints for save/dismiss and conversion into a content brief; conversion is one-time and requires workspace edit permission.
 - Celery worker with a 60-second Celery Beat dispatcher for opted-in research monitoring.
 - GDELT DOC 2.0 metadata discovery adapter; stores headline, article URL, domain and indexed timestamp, not article bodies.
 - Workspace-scoped Watchtower API for settings, manual scans, recent discoveries, evidence links, save/dismiss actions and run history.
@@ -51,7 +55,8 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Next.js + TypeScript Creator OS Studio.
 - Landing, registration and sign-in pages.
 - Responsive workspace onboarding and content starter.
-- Private brand memory editor in Studio for each workspace, including English, Sinhala and Tamil preferences.
+- Private creator profile editor in Studio for niche, audience, goals, content pillars, preferred platforms/formats/languages and avoided topics.
+- Proactive idea engine panel with explicit AI data-sharing consent, a seedless 'Generate ideas for me' action, ranked recommendation cards, research references, save/dismiss feedback and conversion to the saved content library.
 - Saved ideas library with platform and content-format selection.
 - Explicit AI data-sharing consent before generation; users are warned that the saved idea and brand profile are sent to OpenAI.
 - Generated draft library with copy action, carousel slide details, video script details, fact-check reminders, editable fields and version-history timeline.
@@ -74,7 +79,9 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - GitHub Actions has successfully run Ruff, API tests, ESLint, a Next.js 16 production build and an npm audit with no moderate-or-higher advisories.
 - A PostgreSQL 16 CI job successfully applied migrations 0001–0012 to a fresh database and ran the migration runner a second time to verify idempotency.
 - Real PostgreSQL tests using the restricted API role passed for two-user workspace isolation, rejection of cross-tenant content writes and isolation of AI usage counters.
-- The end-to-end HTTP test covers registration, CSRF rejection, sign-in, workspace creation, brand memory create/read/update, content brief creation/listing, mocked AI draft generation, immutable draft persistence, daily quota enforcement, tenant-isolation checks, logout and session invalidation.
+- The end-to-end HTTP test covers registration, CSRF rejection, sign-in, workspace creation, brand memory create/read/update, profile-driven idea generation with a mocked provider, idea save/dismiss/convert workflow, content brief creation/listing, mocked AI draft generation, immutable draft persistence, shared daily quota enforcement, tenant-isolation checks, logout and session invalidation.
+- Idea provider unit tests verify profile/history/research prompt context, strict structured output, score validation, exact source reference handling and store=false request configuration.
+- PostgreSQL RLS integration tests verify creator idea rows are isolated between two workspaces and cross-tenant inserts are rejected.
 - AI provider unit tests verify prompt construction, structured output parsing, refusal/empty-output handling, server-side request configuration and `store=false`.
 - Account-scoped Redis rate-limit tests verify that a user remains rate-limited across different IP addresses/devices.
 - The latest feature-branch GitHub Actions run passed all four jobs: API checks, PostgreSQL migration/RLS integration, web checks and the Docker Compose local-stack smoke test.
@@ -94,15 +101,15 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 
 ## Current Creator Brain increment
 
-The first text-drafting workflow is implemented in the feature branch. A user saves an idea, explicitly consents to AI processing, and requests a draft. The API combines the brief with the selected workspace brand profile, calls the OpenAI Responses API with structured JSON output and `store=false`, validates the result, and saves it as a new content item/version. Carousel slides, scripts, alternative hooks, visual direction and fact-check notes are retained in version metadata.
+The first text-drafting workflow and the first profile-driven, seedless idea recommendation workflow are implemented in the feature branch. A user saves an idea, explicitly consents to AI processing, and requests a draft. The API combines the brief with the selected workspace brand profile, calls the OpenAI Responses API with structured JSON output and `store=false`, validates the result, and saves it as a new content item/version. Carousel slides, scripts, alternative hooks, visual direction and fact-check notes are retained in version metadata.
 
-The endpoint is protected by workspace edit permissions, Redis rate limiting and a workspace-scoped daily request quota. Model, prompt version, response ID and token counts are recorded. This is a first-generation text drafting adapter, not a fully autonomous content agent. The Vercel preview has no backend origin or OpenAI API key configured, so live provider generation has not been exercised.
+The endpoint is protected by workspace edit permissions, Redis rate limiting and a workspace-scoped daily request quota. Model, prompt version, response ID and token counts are recorded. This is a first-generation text drafting adapter, not a fully autonomous content agent. The Vercel preview has no backend origin or OpenAI API key configured, so live provider generation and profile-driven recommendations have not been exercised. Idea batches are currently generated on user request after explicit consent; scheduled automatic idea delivery remains future work.
 
 ## Not implemented yet
 
 - Email verification, password reset, MFA and account recovery.
 - Full multilingual UI and spoken AI responses.
-- Advanced AI orchestration, model evaluations, automated research-to-draft workflows, image generation and video generation.
+- Scheduled automatic idea delivery, advanced AI orchestration, model evaluations, fully automated research-to-draft workflows, image generation and video generation.
 - Additional vetted official and licensed intelligence sources, source-quality review, timezone-aware quiet hours, notification delivery and richer run observability.
 - Private object storage integration and asset scanning workers.
 - Privacy export/deletion workflows, retention automation and backup-expiration verification.
