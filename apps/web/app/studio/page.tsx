@@ -923,7 +923,7 @@ export default function StudioPage() {
                         <span className="eyebrow">IDEA {item.batch_rank} · {item.target_platform} · {item.content_format.replaceAll("_", " ")}</span>
                         <h3>{item.title}</h3>
                       </div>
-                      <span className="idea-score">{item.priority_score}/100 match</span>
+                      <span className="idea-score">{item.priority_score}/100 priority estimate</span>
                     </div>
                     <p className="creator-idea__concept">{item.concept}</p>
                     <div className="creator-idea__reason">
