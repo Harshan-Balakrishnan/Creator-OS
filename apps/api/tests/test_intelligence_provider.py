@@ -39,6 +39,14 @@ def test_gdelt_results_retain_publisher_country_and_language(monkeypatch) -> Non
     assert records[0]["source_country"] == "Sri Lanka"
     assert records[0]["source_language"] == "English"
 
+    captured = {}
+    monkeypatch.setattr(
+        "app.intelligence_provider._http_json",
+        lambda url, user_agent: captured.setdefault("url", url) or {"articles": []},
+    )
+    search_gdelt("education", "hi", 1, "global")
+    assert "sourcelang=Hindi" in captured["url"]
+
 
 def test_bluesky_search_retains_only_aggregate_sample_metadata(monkeypatch) -> None:
     payload = {
