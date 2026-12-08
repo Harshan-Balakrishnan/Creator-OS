@@ -86,7 +86,9 @@ To stop the application without deleting its database volume, run `docker compos
 - Redis-backed authentication rate limiting.
 - Organisation and workspace creation for individual creators, businesses and agencies.
 - Workspace-scoped content brief capture and saved-idea library.
-- Private workspace brand memory profiles for brand identity, tone guidance, visual direction and preferred content languages.
+- Private workspace creator profiles for niche, target audience, goals, content pillars, preferred platforms/formats/languages, topics to avoid, brand voice and visual direction.
+- Profile-driven idea recommendations that do not require a user-supplied topic: the engine considers creator preferences, recent briefs/drafts, previous saved/dismissed ideas and available Watchtower research.
+- Ranked idea cards explain profile fit, audience value, a suggested hook, format/platform/language and available evidence links; users can save, dismiss or convert an idea into a content brief.
 - Voice-to-text capture using the browser speech service when available, with English, Sinhala and Tamil language choices.
 - Raw audio is not uploaded to or stored by Creator OS in this implementation. Browser speech-recognition providers may process audio; the user is shown a consent notice before starting.
 - Background worker with scheduled Celery Beat dispatch for opted-in research.
@@ -97,8 +99,10 @@ To stop the application without deleting its database volume, run `docker compos
 - Structured draft outputs for captions, hooks, carousel slide copy, video/reel scripts, hashtags, visual direction and fact-check reminders.
 - Generated content is saved as an immutable content version; users can edit drafts, save new versions and inspect prior versions. Drafts remain private and are never published automatically.
 - Workspace daily generation quotas and per-user/IP rate limits; token usage is recorded for cost control.
+- Personalised idea generation uses OpenAI Structured Outputs with store=false, strict output validation, exact evidence-ID allow-listing and immutable saved recommendation records.
+- Idea feedback (saved, dismissed or converted) is included in later recommendation context to reduce repetition and learn creator preferences.
 
-AI drafting requires a server-side OPENAI_API_KEY and is not active on the current Vercel preview because the production-like backend has not been provisioned. When a user checks the consent notice and requests a draft, the brief and selected brand profile are sent to OpenAI for processing; the Responses API request sets store=false, but provider data handling and retention policies still apply. Image/video generation, object storage, billing, privacy export/deletion workflows and Facebook publishing are not connected. Global Intelligence currently uses one news-index provider; coverage is not exhaustive, and multiple source domains are evidence indicators rather than fact verification. Automatic research is opt-in per workspace; publishing, spending and account changes are not autonomous. No social account is connected and no post is automatically published.
+AI drafting requires a server-side OPENAI_API_KEY and is not active on the current Vercel preview because the production-like backend has not been provisioned. When a user checks the relevant consent notice, the selected brief or creator profile, preferences, recent content history and available research metadata are sent to OpenAI for processing; the Responses API request sets store=false, but provider data handling and retention policies still apply. Image/video generation, object storage, billing, privacy export/deletion workflows and Facebook publishing are not connected. Global Intelligence currently uses one news-index provider; coverage is not exhaustive, and multiple source domains are evidence indicators rather than fact verification. Automatic research is opt-in per workspace. Personalised idea batches are currently generated when the user requests them; scheduled automatic idea delivery is not implemented yet. Publishing, spending and account changes are not autonomous. No social account is connected and no post is automatically published.
 
 ## Database and security
 
