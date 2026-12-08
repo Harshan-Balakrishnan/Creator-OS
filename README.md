@@ -95,7 +95,7 @@ To stop the application without deleting its database volume, run `docker compos
 - Saved discoveries with evidence-domain counts and manual save/dismiss controls.
 - Explicit-consent AI text drafting through the OpenAI Responses API, using the saved brief and workspace brand memory.
 - Structured draft outputs for captions, hooks, carousel slide copy, video/reel scripts, hashtags, visual direction and fact-check reminders.
-- Generated content is saved as an immutable content version; drafts remain private and are never published automatically.
+- Generated content is saved as an immutable content version; users can edit drafts, save new versions and inspect prior versions. Drafts remain private and are never published automatically.
 - Workspace daily generation quotas and per-user/IP rate limits; token usage is recorded for cost control.
 
 AI drafting requires a server-side OPENAI_API_KEY and is not active on the current Vercel preview because the production-like backend has not been provisioned. When a user checks the consent notice and requests a draft, the brief and selected brand profile are sent to OpenAI for processing; the Responses API request sets store=false, but provider data handling and retention policies still apply. Image/video generation, object storage, billing, privacy export/deletion workflows and Facebook publishing are not connected. Global Intelligence currently uses one news-index provider; coverage is not exhaustive, and multiple source domains are evidence indicators rather than fact verification. Automatic research is opt-in per workspace; publishing, spending and account changes are not autonomous. No social account is connected and no post is automatically published.
