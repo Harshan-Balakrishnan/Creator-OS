@@ -201,3 +201,133 @@ def search_arxiv(topic: str, limit: int = 5) -> list[dict]:
             },
         })
     return results
+
+
+WORLD_BANK_INDICATORS = [
+    (("gdp", "economic growth", "growth rate", "economy"), "NY.GDP.MKTP.KD.ZG", "GDP growth (annual %)"),
+    (("inflation", "consumer prices", "cost of living", "price growth"), "FP.CPI.TOTL.ZG", "Inflation, consumer prices (annual %)"),
+    (("unemployment", "employment", "jobs", "labour market", "labor market"), "SL.UEM.TOTL.ZS", "Unemployment (% of labour force)"),
+    (("population", "demographics", "demographic"), "SP.POP.TOTL", "Population, total"),
+    (("poverty", "income inequality", "low income"), "SI.POV.DDAY", "Poverty headcount ratio at $3.00 a day (2021 PPP)"),
+    (("education", "school", "enrolment", "enrollment", "literacy"), "SE.PRM.ENRR", "School enrollment, primary (% gross)"),
+    (("health", "life expectancy", "longevity"), "SP.DYN.LE00.IN", "Life expectancy at birth, total (years)"),
+    (("internet", "digital access", "connectivity", "broadband"), "IT.NET.USER.ZS", "Individuals using the Internet (% of population)"),
+    (("renewable energy", "renewables", "clean energy"), "EG.FEC.RNEW.ZS", "Renewable energy consumption (% of total final energy consumption)"),
+    (("carbon emissions", "co2", "climate emissions"), "EN.ATM.CO2E.PC", "CO2 emissions (metric tons per capita)"),
+    (("trade", "exports", "imports", "globalisation", "globalization"), "NE.TRD.GNFS.ZS", "Trade (% of GDP)"),
+]
+
+WORLD_BANK_REGION_CODES = {"WLD", "EAS", "ECS", "LCN", "MEA", "NAC", "SAS", "SSF"}
+
+
+def search_worldbank(topic: str, regions: list[str], limit: int = 12) -> list[dict]:
+    # The World Bank API provides official but often lagged indicator series, not breaking news.
+    topic_normalised = topic.casefold()
+    matches = [
+        (indicator_id, indicator_name)
+        for keywords, indicator_id, indicator_name in WORLD_BANK_INDICATORS
+        if any(keyword in topic_normalised for keyword in keywords)
+    ][:2]
+    if not matches:
+        return []
+
+    region_queries = [region.casefold() for region in regions]
+    include_global = any(region in {"global", "world", "worldwide"} for region in region_queries)
+    results = []
+    for indicator_id, indicator_name in matches:
+        params = urlencode({
+            "format": "json",
+            "date": "2020:2026",
+            "per_page": 1000,
+        })
+        url = f"https://api.worldbank.org/v2/country/all/indicator/{indicator_id}?{params}"
+        request = Request(
+            url,
+            headers={
+                "User-Agent": "CreatorOS/0.3 (+https://github.com/Harshan-Balakrishnan/Creator-OS)",
+                "Accept": "application/json",
+            },
+        )
+        with urlopen(request, timeout=20) as response:
+            if response.status != 200:
+                raise RuntimeError("source_unavailable")
+            payload = json.loads(response.read(2_000_000))
+        if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[1], list):
+            continue
+
+        latest_by_country: dict[str, dict] = {}
+        for observation in payload[1]:
+            if not isinstance(observation, dict) or observation.get("value") is None:
+                continue
+            country = observation.get("country") or {}
+            country_code = str(observation.get("countryiso3code") or "").upper()
+            country_name = str(country.get("value") or "")
+            year = str(observation.get("date") or "")
+            if not country_code or not country_name or not year.isdigit():
+                continue
+            previous = latest_by_country.get(country_code)
+            if previous is None or int(year) > int(previous["date"]):
+                latest_by_country[country_code] = observation
+
+        selected = []
+        if include_global:
+            selected.extend(
+                observation for code, observation in latest_by_country.items()
+                if code in WORLD_BANK_REGION_CODES
+            )
+        for region in region_queries:
+            for code, observation in latest_by_country.items():
+                country = observation.get("country") or {}
+                country_name = str(country.get("value") or "").casefold()
+                if region in {code.casefold(), country_name} or (
+                    len(region) >= 4 and region in country_name
+                ):
+                    selected.append(observation)
+        if not selected:
+            world = latest_by_country.get("WLD")
+            if world:
+                selected.append(world)
+
+        seen_codes = set()
+        for observation in selected:
+            if len(results) >= limit:
+                return results
+            country = observation.get("country") or {}
+            country_code = str(observation.get("countryiso3code") or "").upper()
+            if country_code in seen_codes:
+                continue
+            seen_codes.add(country_code)
+            country_name = str(country.get("value") or country_code)
+            year = str(observation.get("date") or "")
+            value = observation.get("value")
+            unit = str(observation.get("unit") or "")
+            title = f"World Bank data: {indicator_name} — {country_name}, {year}: {value}"
+            record_url = (
+                f"https://api.worldbank.org/v2/country/{country_code}/indicator/{indicator_id}"
+                f"?format=json&date=2020%3A2026"
+            )
+            results.append({
+                "provider_key": "worldbank_api",
+                "evidence_kind": "official_data",
+                "title": title[:600],
+                "url": record_url[:2048],
+                "domain": "api.worldbank.org",
+                "story_key": _story_key(f"worldbank|{indicator_id}|{country_code}|{year}"),
+                "indexed_at": None,
+                "source_country": country_name[:80],
+                "source_language": "en",
+                "metadata": {
+                    "signal_type": "official_indicator_observation",
+                    "indicator_id": indicator_id,
+                    "indicator_name": indicator_name,
+                    "country_or_region_code": country_code,
+                    "country_or_region_name": country_name,
+                    "data_year": year,
+                    "value": value,
+                    "unit": unit,
+                    "frequency": "annual_or_periodic",
+                    "latest_available_year_may_lag": True,
+                    "interpretation": "Official historical indicator data, not a real-time measurement or breaking-news signal. Check the linked series for definitions, revisions and methodology.",
+                },
+            })
+    return results
