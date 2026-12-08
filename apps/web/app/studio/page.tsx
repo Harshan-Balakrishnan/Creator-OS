@@ -59,7 +59,42 @@ type BrandProfile = {
   tone_of_voice: Record<string, string>;
   visual_identity: Record<string, string>;
   preferred_languages: Language[];
+  niche: string;
+  target_audience: string;
+  creator_goals: string[];
+  preferred_platforms: string[];
+  content_pillars: string[];
+  preferred_formats: string[];
+  avoid_topics: string[];
 };
+type CreatorIdea = {
+  id: string;
+  generation_batch_id: string;
+  batch_rank: number;
+  title: string;
+  concept: string;
+  why_it_fits: string;
+  audience_value: string;
+  content_format: string;
+  target_platform: string;
+  language: Language;
+  hook: string;
+  timing_reason: string;
+  sources: { id: string; title: string; url: string; domain: string; indexed_at: string | null }[];
+  relevance_score: number;
+  freshness_score: number;
+  confidence_score: number;
+  priority_score: number;
+  workflow_state: "suggested" | "saved" | "dismissed" | "converted";
+  generated_at: string;
+  expires_at: string | null;
+};
+
+function parsePreferenceList(value: string, lowercase = false): string[] {
+  const entries = value.split(/[,\\n]/).map((entry) => entry.trim()).filter(Boolean);
+  const normalized = lowercase ? entries.map((entry) => entry.toLowerCase()) : entries;
+  return [...new Set(normalized)].slice(0, 20);
+}
 
 
 type DraftVersion = {
@@ -200,6 +235,19 @@ export default function StudioPage() {
   const [brandAvoid, setBrandAvoid] = useState("");
   const [brandVisual, setBrandVisual] = useState("");
   const [brandLanguages, setBrandLanguages] = useState<Language[]>(["en"]);
+  const [brandNiche, setBrandNiche] = useState("");
+  const [brandAudience, setBrandAudience] = useState("");
+  const [brandGoals, setBrandGoals] = useState("");
+  const [brandPlatforms, setBrandPlatforms] = useState("facebook, instagram");
+  const [brandPillars, setBrandPillars] = useState("");
+  const [brandFormats, setBrandFormats] = useState("carousel, reel, text_post");
+  const [brandAvoidTopics, setBrandAvoidTopics] = useState("");
+  const [creatorIdeas, setCreatorIdeas] = useState<CreatorIdea[]>([]);
+  const [loadingCreatorIdeas, setLoadingCreatorIdeas] = useState(false);
+  const [generatingCreatorIdeas, setGeneratingCreatorIdeas] = useState(false);
+  const [ideaConsent, setIdeaConsent] = useState(false);
+  const [ideaMessage, setIdeaMessage] = useState("");
+  const [updatingIdeaId, setUpdatingIdeaId] = useState<string | null>(null);
   const [watchSettings, setWatchSettings] = useState<IntelligenceSettings | null>(null);
   const [watchTopics, setWatchTopics] = useState("");
   const [watchRegions, setWatchRegions] = useState("global");
@@ -242,7 +290,17 @@ export default function StudioPage() {
           setBrandAvoid(brandResult.profile?.tone_of_voice.avoid || "");
           setBrandVisual(brandResult.profile?.visual_identity.guidance || "");
           setBrandLanguages(brandResult.profile?.preferred_languages || [initialWorkspace.default_language]);
-          await loadIntelligence(initialWorkspace.id);
+          setBrandNiche(brandResult.profile?.niche || "");
+          setBrandAudience(brandResult.profile?.target_audience || "");
+          setBrandGoals((brandResult.profile?.creator_goals || []).join(", "));
+          setBrandPlatforms((brandResult.profile?.preferred_platforms || ["facebook", "instagram"]).join(", "));
+          setBrandPillars((brandResult.profile?.content_pillars || []).join(", "));
+          setBrandFormats((brandResult.profile?.preferred_formats || ["carousel", "reel", "text_post"]).join(", "));
+          setBrandAvoidTopics((brandResult.profile?.avoid_topics || []).join(", "));
+          await Promise.all([
+            loadIntelligence(initialWorkspace.id),
+            loadCreatorIdeas(initialWorkspace.id),
+          ]);
         }
       } catch {
         router.replace("/login");
@@ -268,6 +326,88 @@ export default function StudioPage() {
       setWatchItems(itemsResult.items);
     } catch (err) {
       setWatchMessage(err instanceof Error ? err.message : "Global Intelligence settings could not be loaded.");
+    }
+  }
+
+  async function loadCreatorIdeas(workspaceId: string) {
+    setLoadingCreatorIdeas(true);
+    try {
+      const result = await apiRequest<{ ideas: CreatorIdea[] }>(
+        `/ideas?workspace_id=${workspaceId}&limit=20`,
+      );
+      setCreatorIdeas(result.ideas);
+    } catch (err) {
+      setIdeaMessage(err instanceof Error ? err.message : "Personalised ideas could not be loaded.");
+    } finally {
+      setLoadingCreatorIdeas(false);
+    }
+  }
+
+  async function generateCreatorIdeas() {
+    if (!selectedWorkspace) return;
+    if (!ideaConsent) {
+      setIdeaMessage("Please confirm the AI data-sharing notice before generating personalised ideas.");
+      return;
+    }
+    if (!brandNiche.trim() || !brandAudience.trim()) {
+      setIdeaMessage("Add your niche and target audience to Brand memory first.");
+      return;
+    }
+    setGeneratingCreatorIdeas(true);
+    setIdeaMessage("");
+    try {
+      const result = await apiRequest<{ message: string; ideas: CreatorIdea[] }>(
+        "/ideas/generate",
+        {
+          method: "POST",
+          body: JSON.stringify({ workspace_id: selectedWorkspace, consent: true, count: 5 }),
+        },
+      );
+      setCreatorIdeas(result.ideas);
+      setIdeaMessage(result.message);
+    } catch (err) {
+      setIdeaMessage(err instanceof Error ? err.message : "Creator OS could not generate ideas.");
+    } finally {
+      setGeneratingCreatorIdeas(false);
+    }
+  }
+
+  async function updateCreatorIdea(ideaId: string, state: "saved" | "dismissed") {
+    if (!selectedWorkspace) return;
+    setUpdatingIdeaId(ideaId);
+    setIdeaMessage("");
+    try {
+      await apiRequest(
+        `/ideas/${ideaId}?workspace_id=${selectedWorkspace}&state=${state}`,
+        { method: "PATCH" },
+      );
+      await loadCreatorIdeas(selectedWorkspace);
+      setIdeaMessage(state === "saved" ? "Idea saved to your workspace." : "Idea dismissed. Future suggestions will learn from this feedback.");
+    } catch (err) {
+      setIdeaMessage(err instanceof Error ? err.message : "Your feedback could not be saved.");
+    } finally {
+      setUpdatingIdeaId(null);
+    }
+  }
+
+  async function convertCreatorIdea(ideaId: string) {
+    if (!selectedWorkspace) return;
+    setUpdatingIdeaId(ideaId);
+    setIdeaMessage("");
+    try {
+      const result = await apiRequest<{ brief: { message: string } }>(
+        `/ideas/${ideaId}/convert?workspace_id=${selectedWorkspace}`,
+        { method: "POST" },
+      );
+      await Promise.all([
+        loadCreatorIdeas(selectedWorkspace),
+        refreshBriefs(selectedWorkspace),
+      ]);
+      setIdeaMessage(result.brief.message);
+    } catch (err) {
+      setIdeaMessage(err instanceof Error ? err.message : "This idea could not be added to your content library.");
+    } finally {
+      setUpdatingIdeaId(null);
     }
   }
 
@@ -359,6 +499,13 @@ export default function StudioPage() {
       setBrandAvoid(profile?.tone_of_voice.avoid || "");
       setBrandVisual(profile?.visual_identity.guidance || "");
       setBrandLanguages(profile?.preferred_languages || [selected?.default_language || "en"]);
+      setBrandNiche(profile?.niche || "");
+      setBrandAudience(profile?.target_audience || "");
+      setBrandGoals((profile?.creator_goals || []).join(", "));
+      setBrandPlatforms((profile?.preferred_platforms || ["facebook", "instagram"]).join(", "));
+      setBrandPillars((profile?.content_pillars || []).join(", "));
+      setBrandFormats((profile?.preferred_formats || ["carousel", "reel", "text_post"]).join(", "));
+      setBrandAvoidTopics((profile?.avoid_topics || []).join(", "));
     } catch (err) {
       setBrandMessage(err instanceof Error ? err.message : "Brand memory could not be loaded.");
     } finally {
@@ -376,6 +523,7 @@ export default function StudioPage() {
       refreshContentItems(workspaceId),
       loadBrandProfile(workspaceId, workspaces),
       loadIntelligence(workspaceId),
+      loadCreatorIdeas(workspaceId),
     ]);
   }
 
@@ -397,6 +545,13 @@ export default function StudioPage() {
           tone_of_voice: toneOfVoice,
           visual_identity: visualIdentity,
           preferred_languages: brandLanguages,
+          niche: brandNiche,
+          target_audience: brandAudience,
+          creator_goals: parsePreferenceList(brandGoals),
+          preferred_platforms: parsePreferenceList(brandPlatforms, true),
+          content_pillars: parsePreferenceList(brandPillars),
+          preferred_formats: parsePreferenceList(brandFormats, true),
+          avoid_topics: parsePreferenceList(brandAvoidTopics),
         }),
       });
       setBrandMessage("Your private brand memory has been saved.");
@@ -437,6 +592,7 @@ export default function StudioPage() {
         refreshBriefs(result.workspace.id),
         refreshContentItems(result.workspace.id),
         loadBrandProfile(result.workspace.id, [result.workspace]),
+        loadCreatorIdeas(result.workspace.id),
       ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create your workspace.");
