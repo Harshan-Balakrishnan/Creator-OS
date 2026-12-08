@@ -553,7 +553,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .watch-item__actions { justify-content: flex-end; }
   .mobile-dock {
     position: fixed; z-index: 10; right: 12px; bottom: max(12px, env(safe-area-inset-bottom));
-    left: 12px; display: grid; grid-template-columns: repeat(5,1fr); gap: 4px;
+    left: 12px; display: grid; grid-template-columns: repeat(6,1fr); gap: 3px;
     padding: 8px 6px; border: 1px solid rgba(255,255,255,.12); border-radius: 17px;
     background: rgba(17,19,38,.94); box-shadow: 0 15px 50px rgba(8,10,22,.35); backdrop-filter: blur(20px);
   }
@@ -693,3 +693,53 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .generated-draft__cta strong { color: #4c8a68; }
 .generated-draft__visual strong { color: #6254c8; }
 .generated-draft details ul { display: grid; gap: 7px; padding-left: 18px; line-height: 1.65; }
+
+
+/* Proactive creator intelligence and preference-led profile */
+.field-hint { display: inline; margin-left: 5px; color: #8b91a5; font-size: 9px; font-weight: 550; }
+.creator-ideas-list { display: grid; gap: 14px; margin-top: 18px; }
+.creator-idea {
+  min-width: 0; padding: 18px; border: 1px solid #e5e8f0; border-radius: 15px;
+  background: linear-gradient(145deg, #fff, #fafbff); box-shadow: 0 8px 24px rgba(30,38,70,.035);
+}
+.creator-idea__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.creator-idea__top h3 { margin: 7px 0 0; color: #24283b; font-size: 17px; line-height: 1.35; letter-spacing: -.025em; }
+.idea-score {
+  flex: 0 0 auto; padding: 6px 9px; border: 1px solid #dcebd1; border-radius: 99px;
+  color: #467c35; background: #f2faec; font-size: 10px; font-weight: 800;
+}
+.creator-idea__concept { margin: 12px 0; color: #5f657a; font-size: 12px; line-height: 1.75; }
+.creator-idea__reason { margin-top: 11px; padding: 11px 12px; border-radius: 10px; background: #f5f6fa; }
+.creator-idea__reason strong, .creator-idea__sources strong { color: #42485e; font-size: 10px; font-weight: 800; }
+.creator-idea__reason p { margin: 5px 0 0; color: #666c80; font-size: 11px; line-height: 1.65; }
+.creator-idea__hook {
+  margin: 13px 0; padding: 10px 13px; border-left: 3px solid #8acb59;
+  border-radius: 0 9px 9px 0; color: #354b31; background: #f4faef; font-size: 12px; font-weight: 700;
+}
+.creator-idea__timing { margin: 10px 0; color: #73798c; font-size: 10px; line-height: 1.6; }
+.creator-idea__scores { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.creator-idea__scores span { padding: 5px 8px; border-radius: 7px; color: #687087; background: #eef0f6; font-size: 9px; font-weight: 700; }
+.creator-idea__sources { display: grid; gap: 7px; margin-top: 13px; padding-top: 12px; border-top: 1px solid #e9ebf2; }
+.creator-idea__sources a { display: flex; align-items: center; gap: 5px; color: #5962a1; font-size: 10px; line-height: 1.5; text-decoration: none; overflow-wrap: anywhere; }
+.creator-idea__sources a:hover { text-decoration: underline; }
+.creator-idea__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #e9ebf2; }
+.creator-idea__actions > button:not(.button) {
+  padding: 7px 9px; border: 1px solid #e5e7ef; border-radius: 8px;
+  color: #626981; background: #fff; font-size: 10px; font-weight: 700; cursor: pointer;
+}
+.creator-idea__actions > button:disabled { opacity: .45; cursor: not-allowed; }
+.creator-idea__actions .button { margin-left: auto; }
+.idea-empty-state {
+  display: grid; justify-items: center; gap: 8px; padding: 30px 18px;
+  border: 1px dashed #d9deea; border-radius: 13px; color: #73798c; text-align: center;
+  background: #fafbfe;
+}
+.idea-empty-state svg { color: #7dbb50; }
+.idea-empty-state strong { color: #42485e; font-size: 13px; }
+.idea-empty-state p { max-width: 470px; margin: 0; font-size: 11px; line-height: 1.7; }
+@media (max-width: 680px) {
+  .creator-idea { padding: 14px; }
+  .creator-idea__top { flex-direction: column; }
+  .creator-idea__actions { align-items: stretch; }
+  .creator-idea__actions .button { width: 100%; margin-left: 0; }
+}
