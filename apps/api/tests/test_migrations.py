@@ -101,3 +101,11 @@ def test_global_research_language_migration_expands_watchtower_coverage() -> Non
     sql = (MIGRATIONS_DIR / "0015_global_research_language_coverage.sql").read_text(encoding="utf-8")
     assert "DROP CONSTRAINT intelligence_watch_settings_languages_check" in sql
     assert "jsonb_array_length(languages) BETWEEN 1 AND 12" in sql
+
+
+def test_world_bank_official_data_source_is_registered() -> None:
+    sql = (MIGRATIONS_DIR / "0016_world_bank_official_data.sql").read_text(encoding="utf-8")
+    assert "worldbank_api" in sql
+    assert "'official_data'" in sql
+    assert "official_data_records" in sql
+    assert "latest available year may lag" in sql
