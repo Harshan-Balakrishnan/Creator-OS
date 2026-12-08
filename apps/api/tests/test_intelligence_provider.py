@@ -1,4 +1,11 @@
-from app.intelligence_provider import _story_key
+import json
+
+from app.intelligence_provider import (
+    _story_key,
+    search_arxiv,
+    search_bluesky,
+    search_gdelt,
+)
 
 
 def test_story_key_normalises_case_and_punctuation() -> None:
@@ -8,3 +15,107 @@ def test_story_key_normalises_case_and_punctuation() -> None:
 def test_story_key_preserves_non_latin_letters() -> None:
     assert _story_key("කෘත්‍රිම බුද්ධිය") != _story_key("தமிழ் செயற்கை நுண்ணறிவு")
     assert _story_key("සිංහල පුවත්") != _story_key("தமிழ் செய்திகள்")
+
+
+def test_gdelt_results_retain_publisher_country_and_language(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.intelligence_provider._http_json",
+        lambda *args, **kwargs: {
+            "articles": [{
+                "title": "A global technology development",
+                "url": "https://example.org/story",
+                "seendate": "20261208T100000Z",
+                "sourcecountry": "Sri Lanka",
+                "language": "English",
+            }]
+        },
+    )
+
+    records = search_gdelt("technology", "en", 5, "global")
+
+    assert len(records) == 1
+    assert records[0]["provider_key"] == "gdelt_doc"
+    assert records[0]["evidence_kind"] == "news_article"
+    assert records[0]["source_country"] == "Sri Lanka"
+    assert records[0]["source_language"] == "English"
+
+
+def test_bluesky_search_retains_only_aggregate_sample_metadata(monkeypatch) -> None:
+    payload = {
+        "posts": [{
+            "record": {
+                "createdAt": "2026-12-08T10:00:00.000Z",
+                "text": "This private sample text must not be retained.",
+            },
+            "author": {"handle": "private-handle.example"},
+            "indexedAt": "2026-12-08T10:01:00.000Z",
+        }]
+    }
+
+    class FakeResponse:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def read(self, limit):
+            return json.dumps(payload).encode("utf-8")
+
+    monkeypatch.setattr(
+        "app.intelligence_provider.urlopen",
+        lambda request, timeout: FakeResponse(),
+    )
+
+    records = search_bluesky("small business", "en", 25)
+
+    assert len(records) == 1
+    assert records[0]["provider_key"] == "bluesky_public"
+    assert records[0]["evidence_kind"] == "social_aggregate"
+    assert records[0]["metadata"]["sample_size"] == 1
+    assert records[0]["metadata"]["representative_poll"] is False
+    assert records[0]["metadata"]["post_text_retained"] is False
+    assert records[0]["metadata"]["author_identifiers_retained"] is False
+    serialised = json.dumps(records, ensure_ascii=False)
+    assert "private sample text" not in serialised
+    assert "private-handle.example" not in serialised
+
+
+def test_arxiv_search_returns_descriptive_preprint_metadata_only(monkeypatch) -> None:
+    xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom">
+      <entry>
+        <id>https://arxiv.org/abs/2612.01234</id>
+        <title>A careful study of multilingual language systems</title>
+        <published>2026-12-08T09:00:00Z</published>
+        <summary>This abstract is not retained by Creator OS.</summary>
+      </entry>
+    </feed>"""
+
+    class FakeResponse:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def read(self, limit):
+            return xml
+
+    monkeypatch.setattr(
+        "app.intelligence_provider.urlopen",
+        lambda request, timeout: FakeResponse(),
+    )
+
+    records = search_arxiv("multilingual language systems", 5)
+
+    assert len(records) == 1
+    assert records[0]["provider_key"] == "arxiv_api"
+    assert records[0]["evidence_kind"] == "research_preprint"
+    assert records[0]["domain"] == "arxiv.org"
+    assert records[0]["metadata"]["peer_review_status"] == "not_verified"
+    assert "abstract" not in records[0]
