@@ -90,10 +90,11 @@ type CreatorIdea = {
   expires_at: string | null;
 };
 
-function parsePreferenceList(value: string, lowercase = false): string[] {
+function parsePreferenceList(value: string, lowercase = false, maxItems = 20): string[] {
   const entries = value.split(/[,\n]/).map((entry) => entry.trim()).filter(Boolean);
   const normalized = lowercase ? entries.map((entry) => entry.toLowerCase()) : entries;
-  return [...new Set(normalized)].slice(0, 20);
+  const unique = new Map(normalized.map((entry) => [entry.toLowerCase(), entry]));
+  return [...unique.values()].slice(0, maxItems);
 }
 
 
