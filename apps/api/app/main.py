@@ -10,8 +10,8 @@ from app.brand_profiles import router as brand_profiles_router
 from app.config import get_settings
 from app.content import router as content_router
 from app.db import engine
-from app.intelligence import router as intelligence_router
 from app.ideas import router as ideas_router
+from app.intelligence import router as intelligence_router
 from app.workspaces import router as workspaces_router
 
 settings = get_settings()
