@@ -40,10 +40,12 @@ def test_gdelt_results_retain_publisher_country_and_language(monkeypatch) -> Non
     assert records[0]["source_language"] == "English"
 
     captured = {}
-    monkeypatch.setattr(
-        "app.intelligence_provider._http_json",
-        lambda url, user_agent: captured.setdefault("url", url) or {"articles": []},
-    )
+
+    def capture_request(url, user_agent):
+        captured["url"] = url
+        return {"articles": []}
+
+    monkeypatch.setattr("app.intelligence_provider._http_json", capture_request)
     search_gdelt("education", "hi", 1, "global")
     assert "sourcelang=Hindi" in captured["url"]
 
