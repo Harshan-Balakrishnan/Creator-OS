@@ -23,6 +23,18 @@ class BrandProfileRequest(BaseModel):
         default_factory=lambda: ["en"], min_length=1, max_length=3
     )
 
+    niche: str = Field(default="", max_length=300)
+    target_audience: str = Field(default="", max_length=1200)
+    creator_goals: list[str] = Field(default_factory=list, max_length=8)
+    preferred_platforms: list[Literal["facebook", "instagram", "youtube", "tiktok", "linkedin", "x"]] = Field(
+        default_factory=lambda: ["facebook"], min_length=1, max_length=6
+    )
+    content_pillars: list[str] = Field(default_factory=list, max_length=8)
+    preferred_formats: list[Literal["text_post", "image_post", "carousel", "video", "reel", "story", "article", "other"]] = Field(
+        default_factory=lambda: ["carousel", "reel", "text_post"], min_length=1, max_length=8
+    )
+    avoid_topics: list[str] = Field(default_factory=list, max_length=20)
+
     @field_validator("tone_of_voice", "visual_identity")
     @classmethod
     def validate_profile_metadata(cls, value: dict[str, str]) -> dict[str, str]:
@@ -40,6 +52,28 @@ class BrandProfileRequest(BaseModel):
             raise ValueError("Preferred languages must not contain duplicates.")
         return value
 
+    @field_validator("niche", "target_audience")
+    @classmethod
+    def clean_profile_text(cls, value: str) -> str:
+        return value.strip()
+
+    @field_validator("creator_goals", "content_pillars", "avoid_topics")
+    @classmethod
+    def clean_profile_lists(cls, value: list[str]) -> list[str]:
+        cleaned = [item.strip() for item in value if item.strip()]
+        if any(len(item) > 160 for item in cleaned):
+            raise ValueError("Profile preference entries must be at most 160 characters.")
+        if len({item.casefold() for item in cleaned}) != len(cleaned):
+            raise ValueError("Profile preference entries must be unique.")
+        return cleaned
+
+    @field_validator("preferred_platforms", "preferred_formats")
+    @classmethod
+    def unique_preference_options(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("Preferred options must not contain duplicates.")
+        return value
+
 
 def _profile_payload(row) -> dict:
     return {
@@ -49,6 +83,13 @@ def _profile_payload(row) -> dict:
         "tone_of_voice": row["tone_of_voice"],
         "visual_identity": row["visual_identity"],
         "preferred_languages": row["preferred_languages"],
+        "niche": row["niche"],
+        "target_audience": row["target_audience"],
+        "creator_goals": row["creator_goals"],
+        "preferred_platforms": row["preferred_platforms"],
+        "content_pillars": row["content_pillars"],
+        "preferred_formats": row["preferred_formats"],
+        "avoid_topics": row["avoid_topics"],
         "created_at": row["created_at"].isoformat(),
         "updated_at": row["updated_at"].isoformat(),
     }
@@ -74,7 +115,8 @@ async def get_brand_profile(
         result = await connection.execute(
             text(
                 "SELECT id, brand_name, description, tone_of_voice, visual_identity, "
-                "preferred_languages, created_at, updated_at "
+                "preferred_languages, niche, target_audience, creator_goals, preferred_platforms, "
+                "content_pillars, preferred_formats, avoid_topics, created_at, updated_at "
                 "FROM app.brand_profiles WHERE workspace_id = :workspace_id"
             ),
             {"workspace_id": workspace_id},
@@ -96,18 +138,25 @@ async def save_brand_profile(
         result = await connection.execute(
             text(
                 "INSERT INTO app.brand_profiles "
-                "(workspace_id, brand_name, description, tone_of_voice, visual_identity, preferred_languages) "
+                "(workspace_id, brand_name, description, tone_of_voice, visual_identity, preferred_languages, "
+                "niche, target_audience, creator_goals, preferred_platforms, content_pillars, preferred_formats, avoid_topics) "
                 "VALUES (:workspace_id, :brand_name, :description, CAST(:tone_of_voice AS JSONB), "
-                "CAST(:visual_identity AS JSONB), CAST(:preferred_languages AS JSONB)) "
+                "CAST(:visual_identity AS JSONB), CAST(:preferred_languages AS JSONB), "
+                ":niche, :target_audience, CAST(:creator_goals AS JSONB), CAST(:preferred_platforms AS JSONB), "
+                "CAST(:content_pillars AS JSONB), CAST(:preferred_formats AS JSONB), CAST(:avoid_topics AS JSONB)) "
                 "ON CONFLICT (workspace_id) DO UPDATE SET "
                 "brand_name = EXCLUDED.brand_name, "
                 "description = EXCLUDED.description, "
                 "tone_of_voice = EXCLUDED.tone_of_voice, "
                 "visual_identity = EXCLUDED.visual_identity, "
                 "preferred_languages = EXCLUDED.preferred_languages, "
-                "updated_at = now() "
+                "niche = EXCLUDED.niche, target_audience = EXCLUDED.target_audience, "
+                "creator_goals = EXCLUDED.creator_goals, preferred_platforms = EXCLUDED.preferred_platforms, "
+                "content_pillars = EXCLUDED.content_pillars, preferred_formats = EXCLUDED.preferred_formats, "
+                "avoid_topics = EXCLUDED.avoid_topics, updated_at = now() "
                 "RETURNING id, brand_name, description, tone_of_voice, visual_identity, "
-                "preferred_languages, created_at, updated_at"
+                "preferred_languages, niche, target_audience, creator_goals, preferred_platforms, "
+                "content_pillars, preferred_formats, avoid_topics, created_at, updated_at"
             ),
             {
                 "workspace_id": workspace_id,
@@ -116,6 +165,13 @@ async def save_brand_profile(
                 "tone_of_voice": json.dumps(payload.tone_of_voice),
                 "visual_identity": json.dumps(payload.visual_identity),
                 "preferred_languages": json.dumps(payload.preferred_languages),
+                "niche": payload.niche,
+                "target_audience": payload.target_audience,
+                "creator_goals": json.dumps(payload.creator_goals, ensure_ascii=False),
+                "preferred_platforms": json.dumps(payload.preferred_platforms),
+                "content_pillars": json.dumps(payload.content_pillars, ensure_ascii=False),
+                "preferred_formats": json.dumps(payload.preferred_formats),
+                "avoid_topics": json.dumps(payload.avoid_topics, ensure_ascii=False),
             },
         )
         row = result.mappings().one()
