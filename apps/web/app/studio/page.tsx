@@ -517,6 +517,10 @@ export default function StudioPage() {
   async function selectWorkspace(workspaceId: string) {
     setAiConsent(false);
     setIdeaConsent(false);
+    setIdeaMessage("");
+    setCreatorIdeas([]);
+    setBrandNiche("");
+    setBrandAudience("");
     setSelectedWorkspace(workspaceId);
     const selected = workspaces.find((item) => item.id === workspaceId);
     if (selected) setLanguage(selected.default_language);
@@ -900,7 +904,7 @@ export default function StudioPage() {
               </label>
               <div className="create-card__footer">
                 <span><ShieldCheck size={16} /> Your profile and feedback stay within this workspace.</span>
-                <button type="button" className="button" disabled={!ideaConsent || !brandNiche.trim() || !brandAudience.trim() || generatingCreatorIdeas} onClick={() => void generateCreatorIdeas()}>
+                <button type="button" className="button" disabled={!ideaConsent || !brandNiche.trim() || !brandAudience.trim() || brandLoading || generatingCreatorIdeas} onClick={() => void generateCreatorIdeas()}>
                   {generatingCreatorIdeas ? "Thinking about your next ideas…" : "Generate ideas for me"} <Sparkles size={17} />
                 </button>
               </div>
