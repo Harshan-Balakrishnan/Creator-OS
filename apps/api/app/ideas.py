@@ -180,14 +180,20 @@ async def _load_generation_context(connection, workspace_id: UUID) -> tuple[dict
     evidence_result = await connection.execute(
         text(
             "SELECT i.id AS item_id, i.title AS story_title, i.topic, i.source_count, "
-            "i.evidence_status, i.last_seen_at, e.id AS evidence_id, e.title AS evidence_title, "
-            "e.article_url, e.source_domain, e.indexed_at "
+            "i.evidence_status, i.last_seen_at, p.display_name AS primary_provider, "
+            "p.source_family AS primary_source_family, p.coverage_notes AS primary_coverage_notes, "
+            "e.id AS evidence_id, e.title AS evidence_title, e.article_url, e.source_domain, "
+            "e.provider_key, e.evidence_kind, e.source_country, e.source_language, e.indexed_at, "
+            "e.metadata AS evidence_metadata, ep.display_name AS evidence_provider, "
+            "ep.source_family AS evidence_source_family, ep.coverage_notes AS evidence_coverage_notes "
             "FROM app.intelligence_items i "
+            "JOIN app.intelligence_source_providers p ON p.provider_key = i.source_provider "
             "LEFT JOIN app.intelligence_evidence e "
             "ON e.item_id = i.id AND e.workspace_id = i.workspace_id "
+            "LEFT JOIN app.intelligence_source_providers ep ON ep.provider_key = e.provider_key "
             "WHERE i.workspace_id = :workspace_id AND i.workflow_state <> 'dismissed' "
             "AND i.last_seen_at >= now() - interval '30 days' "
-            "ORDER BY i.last_seen_at DESC, e.indexed_at DESC NULLS LAST LIMIT 60"
+            "ORDER BY i.last_seen_at DESC, e.indexed_at DESC NULLS LAST LIMIT 80"
         ),
         {"workspace_id": workspace_id},
     )
@@ -202,17 +208,39 @@ async def _load_generation_context(connection, workspace_id: UUID) -> tuple[dict
                 "topic": row["topic"],
                 "source_count": row["source_count"],
                 "evidence_status": row["evidence_status"],
-                "last_seen_at": row["last_seen_at"].isoformat(),
+                "primary_provider": row["primary_provider"],
+                "primary_source_family": row["primary_source_family"],
+                "primary_coverage_notes": row["primary_coverage_notes"],
+                "source_families": [],
+                "evidence_kinds": [],
                 "evidence": [],
+                "limitations": [],
+                "last_seen_at": row["last_seen_at"].isoformat(),
             },
         )
         if row["evidence_id"] is not None:
+            source_family = row["evidence_source_family"] or "unknown"
+            evidence_kind = row["evidence_kind"] or "unknown"
+            if source_family not in item["source_families"]:
+                item["source_families"].append(source_family)
+            if evidence_kind not in item["evidence_kinds"]:
+                item["evidence_kinds"].append(evidence_kind)
+            limitation = row["evidence_coverage_notes"]
+            if limitation and limitation not in item["limitations"]:
+                item["limitations"].append(limitation)
             item["evidence"].append(
                 {
                     "evidence_id": str(row["evidence_id"]),
                     "title": row["evidence_title"],
                     "url": row["article_url"],
                     "domain": row["source_domain"],
+                    "provider_key": row["provider_key"],
+                    "provider_name": row["evidence_provider"],
+                    "source_family": source_family,
+                    "evidence_kind": evidence_kind,
+                    "source_country": row["source_country"],
+                    "source_language": row["source_language"],
+                    "metadata": row["evidence_metadata"] or {},
                     "indexed_at": row["indexed_at"].isoformat() if row["indexed_at"] else None,
                 }
             )
