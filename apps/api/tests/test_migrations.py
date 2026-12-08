@@ -67,3 +67,18 @@ def test_ai_generation_usage_migration_enforces_workspace_isolation() -> None:
     assert "FORCE ROW LEVEL SECURITY" in sql
     assert "app.can_access_workspace(workspace_id)" in sql
     assert "app.can_edit_workspace(workspace_id)" in sql
+
+
+def test_proactive_creator_ideas_migration_adds_profile_preferences_and_rls() -> None:
+    sql = (MIGRATIONS_DIR / "0013_proactive_creator_ideas.sql").read_text(encoding="utf-8")
+    for field in (
+        "niche", "target_audience", "creator_goals", "preferred_platforms",
+        "content_pillars", "preferred_formats", "avoid_topics",
+    ):
+        assert field in sql
+    assert "CREATE TABLE app.creator_ideas" in sql
+    assert "ENABLE ROW LEVEL SECURITY" in sql
+    assert "FORCE ROW LEVEL SECURITY" in sql
+    assert "app.can_access_workspace(workspace_id)" in sql
+    assert "app.can_edit_workspace(workspace_id)" in sql
+    assert "'suggested','saved','dismissed','converted'" in sql
