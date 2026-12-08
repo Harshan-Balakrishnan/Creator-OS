@@ -9,6 +9,13 @@ import { VoiceComposer } from "@/components/voice-composer";
 import { apiRequest } from "@/lib/api";
 
 type Language = "en" | "si" | "ta";
+type ResearchLanguage =
+  | "en" | "si" | "ta" | "es" | "fr" | "de" | "pt" | "ar" | "hi" | "zh" | "ja"
+  | "ko" | "ru" | "id" | "tr" | "sw" | "bn" | "ur" | "it" | "nl" | "vi" | "th";
+const RESEARCH_LANGUAGE_CODES: ResearchLanguage[] = [
+  "en", "si", "ta", "es", "fr", "de", "pt", "ar", "hi", "zh", "ja",
+  "ko", "ru", "id", "tr", "sw", "bn", "ur", "it", "nl", "vi", "th",
+];
 type Workspace = {
   id: string;
   name: string;
@@ -51,7 +58,7 @@ type ContentItem = {
   };
   created_at: string;
 };
-type IntelligenceSettings = { workspace_id: string; enabled: boolean; topics: string[]; regions: string[]; languages: Language[]; cadence_minutes: number; autonomy_mode: "manual" | "research"; max_items_per_day: number; next_check_at: string | null; last_checked_at: string | null; last_status: string; };
+type IntelligenceSettings = { workspace_id: string; enabled: boolean; topics: string[]; regions: string[]; languages: ResearchLanguage[]; cadence_minutes: number; autonomy_mode: "manual" | "research"; max_items_per_day: number; next_check_at: string | null; last_checked_at: string | null; last_status: string; };
 type IntelligenceEvidence = {
   id?: string;
   title: string;
@@ -280,6 +287,7 @@ export default function StudioPage() {
   const [watchSettings, setWatchSettings] = useState<IntelligenceSettings | null>(null);
   const [watchTopics, setWatchTopics] = useState("");
   const [watchRegions, setWatchRegions] = useState("global");
+  const [watchLanguages, setWatchLanguages] = useState("en, si, ta");
   const [watchCadence, setWatchCadence] = useState(360);
   const [watchAutonomy, setWatchAutonomy] = useState<"manual" | "research">("manual");
   const [watchItems, setWatchItems] = useState<IntelligenceItem[]>([]);
@@ -350,6 +358,7 @@ export default function StudioPage() {
       setWatchSettings(saved);
       setWatchTopics(saved?.topics.join(", ") || "");
       setWatchRegions(saved?.regions.join(", ") || "global");
+      setWatchLanguages(saved?.languages.join(", ") || "en, si, ta");
       setWatchCadence(saved?.cadence_minutes || 360);
       setWatchAutonomy(saved?.autonomy_mode || "manual");
       setWatchItems(itemsResult.items);
@@ -447,11 +456,21 @@ export default function StudioPage() {
     try {
       const topics = watchTopics.split(",").map((v) => v.trim()).filter(Boolean);
       const regions = watchRegions.split(",").map((v) => v.trim()).filter(Boolean);
+      const requestedLanguages = parsePreferenceList(watchLanguages, true, 12);
+      const languages = requestedLanguages.filter(
+        (language): language is ResearchLanguage =>
+          RESEARCH_LANGUAGE_CODES.includes(language as ResearchLanguage),
+      );
+      if (!languages.length || languages.length !== requestedLanguages.length) {
+        setWatchMessage("Use supported two-letter research language codes, for example en, si, ta, hi, ar, fr or es.");
+        setWatchBusy(false);
+        return;
+      }
       const result = await apiRequest<{ settings: IntelligenceSettings }>("/intelligence/settings", {
         method: "PUT",
         body: JSON.stringify({
           workspace_id: selectedWorkspace, enabled, topics, regions,
-          languages: brandLanguages, cadence_minutes: watchCadence,
+          languages, cadence_minutes: watchCadence,
           autonomy_mode: watchAutonomy, max_items_per_day: 30,
         }),
       });
@@ -1063,6 +1082,10 @@ export default function StudioPage() {
                 </label>
                 <label>Regions (comma separated)
                   <input value={watchRegions} onChange={(event) => setWatchRegions(event.target.value)} placeholder="global, Sri Lanka, India" maxLength={500} />
+                </label>
+                <label>Research languages (up to 12 two-letter codes)
+                  <input value={watchLanguages} onChange={(event) => setWatchLanguages(event.target.value)} placeholder="en, si, ta, hi, ar, fr, es, zh" maxLength={120} />
+                  <span className="field-hint">News discovery supports 22 languages. Social samples use language filters where available; academic search is English-only.</span>
                 </label>
                 <div className="field-row">
                   <label>Check frequency
