@@ -175,6 +175,44 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         )
         assert generated_items.json()["items"][0]["metadata"]["generation"]["provider"] == "openai"
         assert generated_items.json()["items"][0]["metadata"]["generation"]["consent_recorded_at"]
+        content_item_id = generated_items.json()["items"][0]["id"]
+
+        edit_response = client.patch(
+            f"/api/v1/content/items/{content_item_id}",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={
+                "title": "A carefully edited community launch",
+                "caption": "Our edited caption is clearer and more useful.",
+            },
+        )
+        assert edit_response.status_code == 200, edit_response.text
+        assert edit_response.json()["version"]["version_number"] == 2
+
+        version_response = client.get(
+            f"/api/v1/content/items/{content_item_id}/versions"
+        )
+        assert version_response.status_code == 200
+        assert [version["version_number"] for version in version_response.json()["versions"]] == [2, 1]
+        assert version_response.json()["versions"][0]["caption"] == (
+            "Our edited caption is clearer and more useful."
+        )
+        assert version_response.json()["versions"][1]["caption"] == (
+            "We are preparing something new for our community."
+        )
+
+        empty_edit = client.patch(
+            f"/api/v1/content/items/{content_item_id}",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={},
+        )
+        assert empty_edit.status_code == 422
+
+        null_edit = client.patch(
+            f"/api/v1/content/items/{content_item_id}",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={"caption": None},
+        )
+        assert null_edit.status_code == 422
 
         quota_response = client.post(
             f"/api/v1/content/briefs/{brief_id}/generate",
