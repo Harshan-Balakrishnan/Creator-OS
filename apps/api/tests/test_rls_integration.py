@@ -78,6 +78,58 @@ def test_workspace_rls_isolates_two_users_and_rejects_cross_tenant_writes() -> N
         assert own_workspace is not None
         assert foreign_workspace is None
 
+        own_idea_id = uuid4()
+        connection.execute(
+            """
+            INSERT INTO app.creator_ideas(
+              id, workspace_id, created_by, generation_batch_id, batch_rank,
+              title, concept, why_it_fits, audience_value, content_format,
+              target_platform, language, hook, relevance_score, freshness_score,
+              confidence_score, priority_score
+            )
+            VALUES (
+              %s, %s, %s, %s, 1,
+              'A useful local business checklist',
+              'A practical checklist for first-time local business owners.',
+              'This matches the creator niche and target audience.',
+              'The audience can save and apply the steps.',
+              'carousel', 'facebook', 'en',
+              'Starting a business? Save this checklist.',
+              90, 60, 90, 82
+            )
+            """,
+            (own_idea_id, workspace_a, user_a, uuid4()),
+        )
+        assert connection.execute(
+            "SELECT count(*) FROM app.creator_ideas WHERE workspace_id=%s",
+            (workspace_a,),
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT count(*) FROM app.creator_ideas WHERE workspace_id=%s",
+            (workspace_b,),
+        ).fetchone()[0] == 0
+
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            with connection.transaction():
+                connection.execute(
+                    """
+                    INSERT INTO app.creator_ideas(
+                      workspace_id, created_by, generation_batch_id, batch_rank,
+                      title, concept, why_it_fits, audience_value, content_format,
+                      target_platform, language, hook, relevance_score, freshness_score,
+                      confidence_score, priority_score
+                    )
+                    VALUES (
+                      %s, %s, %s, 1,
+                      'Cross-tenant idea', 'This idea must not enter another workspace.',
+                      'It is a privacy boundary test.', 'No audience value is exposed.',
+                      'carousel', 'facebook', 'en', 'A forbidden test hook.',
+                      80, 50, 80, 72
+                    )
+                    """,
+                    (workspace_b, user_a, uuid4()),
+                )
+
         # Auth tables have no direct row policy for the API role.
         assert connection.execute("SELECT count(*) FROM app.users").fetchone()[0] == 0
         assert connection.execute("SELECT count(*) FROM app.auth_sessions").fetchone()[0] == 0
