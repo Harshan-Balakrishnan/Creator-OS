@@ -113,7 +113,7 @@ function DraftEditor({ item, onSaved }: { item: ContentItem; onSaved: () => Prom
             caption,
             body,
             call_to_action: callToAction,
-            hashtags: hashtags.split(/\\s+/).filter(Boolean).slice(0, 15),
+            hashtags: hashtags.split(/\s+/).filter(Boolean).slice(0, 15),
             script,
           }),
         },
