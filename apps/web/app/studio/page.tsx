@@ -85,6 +85,7 @@ type IntelligenceItem = {
   last_seen_at: string;
   provider_name: string;
   source_family: string;
+  source_families: string[];
   provider_type: string;
   evidence: IntelligenceEvidence[];
 };
@@ -1118,7 +1119,11 @@ export default function StudioPage() {
                         <h4>{item.title}</h4>
                         <p>{item.topic} · {item.provider_name} · {item.source_count} independent news publisher domain(s) · {item.evidence_status === "multi_source" ? "Multiple news domains found" : "No multi-publisher corroboration"}</p>
                         <p className="watch-item__caveat">
-                          {item.source_family === "social" ? "Public social sample · not representative or geographically verified" : item.source_family === "academic" ? "Academic preprint discovery · peer review not verified" : "News discovery metadata · not independently fact-checked"}
+                          {[
+                            ...(item.source_families.includes("news") ? ["News headlines are discovery leads, not fact verification"] : []),
+                            ...(item.source_families.includes("social") ? ["Public social samples are not representative or geographically verified"] : []),
+                            ...(item.source_families.includes("academic") ? ["Academic preprints are not necessarily peer reviewed"] : []),
+                          ].join(" · ") || "Source metadata only; independently verify important claims"}
                         </p>
                         {item.evidence.slice(0, 4).map((evidence) => (
                           <a key={evidence.url} href={evidence.url} target="_blank" rel="noreferrer">
