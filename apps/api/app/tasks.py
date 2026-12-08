@@ -82,7 +82,7 @@ def _persist_discovery(
              source_domain,source_country,source_language,indexed_at,metadata)
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)
             ON CONFLICT (workspace_id,item_id,url_hash) DO UPDATE SET
-              last_seen_at=now(),provider_key=EXCLUDED.provider_key,
+              last_seen_at=now(),indexed_at=EXCLUDED.indexed_at,provider_key=EXCLUDED.provider_key,
               evidence_kind=EXCLUDED.evidence_kind,metadata=EXCLUDED.metadata""",
             (
                 workspace_id,
