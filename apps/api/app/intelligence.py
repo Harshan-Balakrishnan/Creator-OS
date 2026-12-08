@@ -184,6 +184,12 @@ async def list_items(
                 SELECT i.id, i.title, i.topic, i.source_count, i.evidence_status,
                        i.relevance_score, i.workflow_state, i.first_seen_at, i.last_seen_at,
                        p.display_name AS provider_name,p.source_family,p.provider_type,
+                       COALESCE((
+                         SELECT array_agg(DISTINCT epf.source_family ORDER BY epf.source_family)
+                         FROM app.intelligence_evidence ef
+                         JOIN app.intelligence_source_providers epf ON epf.provider_key=ef.provider_key
+                         WHERE ef.item_id=i.id AND ef.workspace_id=i.workspace_id
+                       ), ARRAY[p.source_family]) AS source_families,
                        (SELECT jsonb_agg(jsonb_build_object(
                            'id',e.id::text,'title',e.title,'url',e.article_url,'domain',e.source_domain,
                            'provider_key',e.provider_key,'evidence_kind',e.evidence_kind,
@@ -209,7 +215,8 @@ async def list_items(
         "first_seen_at": row["first_seen_at"].isoformat(),
         "last_seen_at": row["last_seen_at"].isoformat(),
         "provider_name": row["provider_name"], "source_family": row["source_family"],
-        "provider_type": row["provider_type"], "evidence": row["evidence"] or [],
+        "provider_type": row["provider_type"], "source_families": row["source_families"],
+        "evidence": row["evidence"] or [],
     } for row in rows]}
 
 
