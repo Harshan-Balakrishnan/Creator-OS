@@ -3,6 +3,7 @@ import json
 import time
 
 import psycopg
+import redis
 
 from app.celery_app import celery_app
 from app.config import get_settings
@@ -16,6 +17,35 @@ def healthcheck_task() -> dict[str, str]:
 
 def _database_url() -> str:
     return get_settings().database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+
+def _respect_arxiv_global_rate_limit() -> None:
+    settings = get_settings()
+    client = redis.Redis.from_url(settings.redis_url, decode_responses=True)
+    script = """
+    local next_allowed = tonumber(redis.call('GET', KEYS[1]) or '0')
+    local now_ms = tonumber(ARGV[1])
+    if next_allowed > now_ms then
+      return next_allowed - now_ms
+    end
+    redis.call('SET', KEYS[1], now_ms + 3000, 'PX', 10000)
+    return 0
+    """
+    try:
+        while True:
+            wait_ms = int(
+                client.eval(
+                    script,
+                    1,
+                    "creator_os:global:intelligence:arxiv:next_allowed_ms",
+                    int(time.time() * 1000),
+                )
+            )
+            if wait_ms <= 0:
+                return
+            time.sleep(min(wait_ms / 1000, 3.0))
+    finally:
+        client.close()
 
 
 def _persist_discovery(
@@ -116,7 +146,6 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
             connection.execute("UPDATE app.intelligence_runs SET status='running' WHERE id=%s", (run_id,))
             connection.commit()
 
-        arxiv_requests = 0
         for topic in topics[:5]:
             if remaining <= 0:
                 break
@@ -179,12 +208,10 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
             # Academic search is global and English-language. Respect arXiv's
             # conservative request cadence; preprints are not treated as peer reviewed.
             if "en" in languages and remaining > 0:
-                if arxiv_requests:
-                    time.sleep(3.0)
                 try:
+                    _respect_arxiv_global_rate_limit()
                     records = search_arxiv(topic, min(5, remaining))
                     providers_succeeded.add("arxiv_api")
-                    arxiv_requests += 1
                 except Exception:
                     source_failures += 1
                     records = []
