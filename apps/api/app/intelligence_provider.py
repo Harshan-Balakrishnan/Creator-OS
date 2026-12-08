@@ -1,8 +1,8 @@
 import hashlib
 import json
 import re
-import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
+from html import unescape
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -161,13 +161,21 @@ def search_arxiv(topic: str, limit: int = 5) -> list[dict]:
         if response.status != 200:
             raise RuntimeError("source_unavailable")
         xml_payload = response.read(1_500_000)
-    root = ET.fromstring(xml_payload)
-    ns = {"atom": "http://www.w3.org/2005/Atom"}
+    xml_text = xml_payload.decode("utf-8", errors="replace")
+
+    def atom_text(entry: str, tag: str) -> str:
+        match = re.search(rf"<{tag}(?:\\s[^>]*)?>(.*?)</{tag}>", entry, flags=re.DOTALL)
+        if not match:
+            return ""
+        raw_text = re.sub(r"<[^>]+>", "", match.group(1))
+        return unescape(raw_text).strip()
+
     results = []
-    for entry in root.findall("atom:entry", ns)[:10]:
-        title = re.sub(r"\\s+", " ", entry.findtext("atom:title", default="", namespaces=ns)).strip()
-        article_url = entry.findtext("atom:id", default="", namespaces=ns).strip()
-        published = entry.findtext("atom:published", default="", namespaces=ns).strip()
+    entries = re.findall(r"<entry(?:\\s[^>]*)?>(.*?)</entry>", xml_text, flags=re.DOTALL)
+    for entry in entries[:10]:
+        title = re.sub(r"\\s+", " ", atom_text(entry, "title")).strip()
+        article_url = atom_text(entry, "id")
+        published = atom_text(entry, "published")
         if not title or len(title) > 600 or not article_url.startswith("https://arxiv.org/abs/"):
             continue
         indexed_at = None
