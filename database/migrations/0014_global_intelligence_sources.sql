@@ -32,7 +32,7 @@ VALUES
   ('arxiv_api', 'arXiv API', 'https://export.arxiv.org/api/query',
    'academic_index',
    'arXiv scholarly preprint metadata. Individual papers remain the property of their authors and publishers.',
-   'https://info.arxiv.org/help/api/index.html',
+   'https://info.arxiv.org/help/api/tou.html',
    'academic',
    'Preprints are not necessarily peer reviewed. Metadata discovery is not independent scientific validation.');
 
