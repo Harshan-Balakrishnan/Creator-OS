@@ -547,11 +547,13 @@ export default function StudioPage() {
           preferred_languages: brandLanguages,
           niche: brandNiche,
           target_audience: brandAudience,
-          creator_goals: parsePreferenceList(brandGoals),
-          preferred_platforms: parsePreferenceList(brandPlatforms, true),
-          content_pillars: parsePreferenceList(brandPillars),
-          preferred_formats: parsePreferenceList(brandFormats, true),
-          avoid_topics: parsePreferenceList(brandAvoidTopics),
+          creator_goals: parsePreferenceList(brandGoals, false, 8),
+          preferred_platforms: parsePreferenceList(brandPlatforms, true, 6).length
+            ? parsePreferenceList(brandPlatforms, true, 6) : ["facebook"],
+          content_pillars: parsePreferenceList(brandPillars, false, 8),
+          preferred_formats: parsePreferenceList(brandFormats, true, 8).length
+            ? parsePreferenceList(brandFormats, true, 8) : ["carousel", "reel", "text_post"],
+          avoid_topics: parsePreferenceList(brandAvoidTopics, false, 20),
         }),
       });
       setBrandMessage("Your private brand memory has been saved.");
