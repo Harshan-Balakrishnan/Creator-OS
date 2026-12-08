@@ -52,7 +52,35 @@ type ContentItem = {
   created_at: string;
 };
 type IntelligenceSettings = { workspace_id: string; enabled: boolean; topics: string[]; regions: string[]; languages: Language[]; cadence_minutes: number; autonomy_mode: "manual" | "research"; max_items_per_day: number; next_check_at: string | null; last_checked_at: string | null; last_status: string; };
-type IntelligenceItem = { id: string; title: string; topic: string; source_count: number; evidence_status: string; relevance_score: number; workflow_state: string; first_seen_at: string; last_seen_at: string; provider_name: string; evidence: { title: string; url: string; domain: string; indexed_at: string | null }[]; };
+type IntelligenceEvidence = {
+  id?: string;
+  title: string;
+  url: string;
+  domain: string;
+  provider_key?: string;
+  provider_name?: string;
+  source_family?: string;
+  evidence_kind?: string;
+  source_country?: string | null;
+  source_language?: string | null;
+  metadata?: Record<string, unknown>;
+  indexed_at: string | null;
+};
+type IntelligenceItem = {
+  id: string;
+  title: string;
+  topic: string;
+  source_count: number;
+  evidence_status: string;
+  relevance_score: number;
+  workflow_state: string;
+  first_seen_at: string;
+  last_seen_at: string;
+  provider_name: string;
+  source_family: string;
+  provider_type: string;
+  evidence: IntelligenceEvidence[];
+};
 type BrandProfile = {
   brand_name: string;
   description: string | null;
@@ -80,7 +108,7 @@ type CreatorIdea = {
   language: Language;
   hook: string;
   timing_reason: string;
-  sources: { id: string; title: string; url: string; domain: string; indexed_at: string | null }[];
+  sources: IntelligenceEvidence[];
   relevance_score: number;
   freshness_score: number;
   confidence_score: number;
@@ -942,19 +970,25 @@ export default function StudioPage() {
                     <blockquote className="creator-idea__hook">{item.hook}</blockquote>
                     {item.timing_reason && <p className="creator-idea__timing">{item.timing_reason}</p>}
                     <div className="creator-idea__scores">
-                      <span>Relevance {item.relevance_score}</span>
-                      <span>Freshness {item.freshness_score}</span>
-                      <span>Confidence {item.confidence_score}</span>
+                      <span>Relevance estimate {item.relevance_score}</span>
+                      <span>Freshness estimate {item.freshness_score}</span>
+                      <span>Evidence confidence estimate {item.confidence_score}</span>
                       <span>{item.language.toUpperCase()}</span>
                     </div>
                     {item.sources.length > 0 && (
                       <div className="creator-idea__sources">
-                        <strong>Research references</strong>
+                        <strong>Evidence and discovery references</strong>
                         {item.sources.map((source) => (
-                          <a key={source.id} href={source.url} target="_blank" rel="noreferrer">{source.domain} · {source.title} <ExternalLink size={12} /></a>
+                          <a key={source.id} href={source.url} target="_blank" rel="noreferrer">
+                            {source.provider_name || source.domain} · {(source.evidence_kind || "source").replaceAll("_", " ")}
+                            {source.source_country ? ` · ${source.source_country}` : ""} · {source.title} <ExternalLink size={12} />
+                          </a>
                         ))}
                       </div>
                     )}
+                    <p className="creator-idea__evidence-note">
+                      Scores are editorial estimates, not probabilities or performance guarantees. Research references may be headlines or metadata rather than full-text verification.
+                    </p>
                     <div className="creator-idea__actions">
                       <span className="saved-idea__status">{item.workflow_state}</span>
                       <button type="button" disabled={updatingIdeaId === item.id || item.workflow_state === "converted"} onClick={() => void updateCreatorIdea(item.id, "saved")}>Save idea</button>
@@ -1022,7 +1056,7 @@ export default function StudioPage() {
                 <div><span className="eyebrow">GLOBAL WATCHTOWER</span><h2>Understand what is happening in your world</h2></div>
                 <span className="step-pill">{watchSettings?.enabled ? "MONITORING ON" : "MONITORING OFF"}</span>
               </div>
-              <p className="brand-memory-intro">Choose topics that matter to your audience. Creator OS discovers public news-index references, records sources and groups repeat discoveries. This is not exhaustive global coverage and does not prove that a story is true.</p>
+              <p className="brand-memory-intro">Choose topics that matter to your audience. Creator OS checks multilingual news discovery, public social discussion samples and academic preprint metadata, then preserves source provenance. News indexing is not fact verification; social samples are not representative polls; preprints are not necessarily peer reviewed; and regional coverage is uneven. No system can monitor every source or conversation worldwide.</p>
               <div className="form-stack">
                 <label>Topics (comma separated, up to 5)
                   <input value={watchTopics} onChange={(event) => setWatchTopics(event.target.value)} placeholder="Artificial intelligence, small business, education" maxLength={500} />
@@ -1059,8 +1093,16 @@ export default function StudioPage() {
                     <article className="watch-item" key={item.id}>
                       <div className="watch-item__body">
                         <h4>{item.title}</h4>
-                        <p>{item.topic} · {item.provider_name} · {item.source_count} source(s) · {item.evidence_status === "multi_source" ? "Multiple sources" : "Single source; not corroborated"}</p>
-                        {item.evidence.slice(0, 3).map((evidence) => <a key={evidence.url} href={evidence.url} target="_blank" rel="noreferrer">{evidence.domain} <ExternalLink size={12}/></a>)}
+                        <p>{item.topic} · {item.provider_name} · {item.source_count} independent news publisher domain(s) · {item.evidence_status === "multi_source" ? "Multiple news domains found" : "No multi-publisher corroboration"}</p>
+                        <p className="watch-item__caveat">
+                          {item.source_family === "social" ? "Public social sample · not representative or geographically verified" : item.source_family === "academic" ? "Academic preprint discovery · peer review not verified" : "News discovery metadata · not independently fact-checked"}
+                        </p>
+                        {item.evidence.slice(0, 4).map((evidence) => (
+                          <a key={evidence.url} href={evidence.url} target="_blank" rel="noreferrer">
+                            {evidence.provider_name || evidence.domain} · {(evidence.evidence_kind || "source").replaceAll("_", " ")}
+                            {evidence.source_country ? ` · ${evidence.source_country}` : ""} <ExternalLink size={12}/>
+                          </a>
+                        ))}
                       </div>
                       <div className="watch-item__actions">
                         <button type="button" onClick={() => void updateIntelligenceItem(item.id, "saved")}>Save</button>
