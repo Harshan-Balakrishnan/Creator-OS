@@ -82,3 +82,16 @@ def test_proactive_creator_ideas_migration_adds_profile_preferences_and_rls() ->
     assert "app.can_access_workspace(workspace_id)" in sql
     assert "app.can_edit_workspace(workspace_id)" in sql
     assert "'suggested','saved','dismissed','converted'" in sql
+
+
+def test_multi_source_intelligence_migration_tracks_provenance_and_coverage() -> None:
+    sql = (MIGRATIONS_DIR / "0014_global_intelligence_sources.sql").read_text(encoding="utf-8")
+    assert "bluesky_public" in sql
+    assert "arxiv_api" in sql
+    assert "source_family" in sql
+    assert "provider_key" in sql
+    assert "evidence_kind" in sql
+    assert "social_samples" in sql
+    assert "source_failures" in sql
+    assert "post text, handles and author identifiers are not stored" in sql
+    assert "not necessarily peer reviewed" in sql
