@@ -5,7 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from app import content as content_module, ideas as ideas_module
+from app import content as content_module
+from app import ideas as ideas_module
 from app.ai_provider import AIGenerationResult, GeneratedDraft
 from app.idea_provider import AIIdeaGenerationResult, CreatorIdea, GeneratedIdeas
 from app.main import app
@@ -232,7 +233,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
             )
 
         monkeypatch.setattr(content_module.settings, "openai_api_key", SecretStr("test-key"))
-        monkeypatch.setattr(content_module.settings, "ai_daily_generation_limit", 1)
+        monkeypatch.setattr(content_module.settings, "ai_daily_generation_limit", 2)
         monkeypatch.setattr(content_module, "generate_content_draft", fake_generate_content_draft)
 
         missing_consent = client.post(
