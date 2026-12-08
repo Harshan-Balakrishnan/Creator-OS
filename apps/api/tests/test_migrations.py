@@ -108,4 +108,4 @@ def test_world_bank_official_data_source_is_registered() -> None:
     assert "worldbank_api" in sql
     assert "'official_data'" in sql
     assert "official_data_records" in sql
-    assert "latest available year may lag" in sql
+    assert "Latest available year may lag" in sql
