@@ -7,6 +7,16 @@ from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
 
+GDELT_LANGUAGE_NAMES = {
+    "en": "English", "si": "Sinhala", "ta": "Tamil", "es": "Spanish",
+    "fr": "French", "de": "German", "pt": "Portuguese", "ar": "Arabic",
+    "hi": "Hindi", "zh": "Chinese", "ja": "Japanese", "ko": "Korean",
+    "ru": "Russian", "id": "Indonesian", "tr": "Turkish", "sw": "Swahili",
+    "bn": "Bengali", "ur": "Urdu", "it": "Italian", "nl": "Dutch",
+    "vi": "Vietnamese", "th": "Thai",
+}
+
+
 def _domain(url: str) -> str:
     from urllib.parse import urlparse
     return (urlparse(url).hostname or "").lower()[:255]
@@ -37,7 +47,7 @@ def search_gdelt(topic: str, language: str, limit: int = 10, region: str = "glob
         "format": "json",
         "maxrecords": min(max(limit, 1), 20),
         "sort": "DateDesc",
-        "sourcelang": {"en": "English", "si": "Sinhala", "ta": "Tamil"}[language],
+        "sourcelang": GDELT_LANGUAGE_NAMES[language],
     })
     payload = _http_json(
         f"https://api.gdeltproject.org/api/v2/doc/doc?{params}",
