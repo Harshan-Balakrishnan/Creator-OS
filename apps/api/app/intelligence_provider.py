@@ -1,8 +1,8 @@
 import hashlib
+import html
 import json
 import re
 from datetime import UTC, datetime
-from html import unescape
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -168,7 +168,7 @@ def search_arxiv(topic: str, limit: int = 5) -> list[dict]:
         if not match:
             return ""
         raw_text = re.sub(r"<[^>]+>", "", match.group(1))
-        return unescape(raw_text).strip()
+        return html.unescape(raw_text).strip()
 
     results = []
     entries = re.findall(r"<entry(?:\s[^>]*)?>(.*?)</entry>", xml_text, flags=re.DOTALL)
