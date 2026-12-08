@@ -61,6 +61,126 @@ type BrandProfile = {
   preferred_languages: Language[];
 };
 
+
+type DraftVersion = {
+  id: string;
+  version_number: number;
+  title: string;
+  hook: string;
+  caption: string;
+  body: string;
+  call_to_action: string;
+  hashtags: string[];
+  script: string;
+  created_at: string;
+};
+
+function DraftEditor({ item, onSaved }: { item: ContentItem; onSaved: () => Promise<void> }) {
+  const [title, setTitle] = useState(item.title);
+  const [hook, setHook] = useState(item.hook);
+  const [caption, setCaption] = useState(item.caption);
+  const [body, setBody] = useState(item.body);
+  const [callToAction, setCallToAction] = useState(item.call_to_action);
+  const [hashtags, setHashtags] = useState(item.hashtags.join(" "));
+  const [script, setScript] = useState(item.script);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [versions, setVersions] = useState<DraftVersion[]>([]);
+  const [showVersions, setShowVersions] = useState(false);
+  const [loadingVersions, setLoadingVersions] = useState(false);
+
+  useEffect(() => {
+    setTitle(item.title);
+    setHook(item.hook);
+    setCaption(item.caption);
+    setBody(item.body);
+    setCallToAction(item.call_to_action);
+    setHashtags(item.hashtags.join(" "));
+    setScript(item.script);
+  }, [item.version_id, item.title, item.hook, item.caption, item.body, item.call_to_action, item.hashtags, item.script]);
+
+  async function save() {
+    setSaving(true);
+    setMessage("");
+    try {
+      const result = await apiRequest<{ version: { version_number: number }; message: string }>(
+        "/content/items/" + item.id,
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            title,
+            hook,
+            caption,
+            body,
+            call_to_action: callToAction,
+            hashtags: hashtags.split(/\\s+/).filter(Boolean).slice(0, 15),
+            script,
+          }),
+        },
+      );
+      setMessage("Saved as version " + result.version.version_number + ".");
+      setVersions([]);
+      await onSaved();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Your edits could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function loadVersions() {
+    const next = !showVersions;
+    setShowVersions(next);
+    if (!next || versions.length) return;
+    setLoadingVersions(true);
+    try {
+      const result = await apiRequest<{ versions: DraftVersion[] }>(
+        "/content/items/" + item.id + "/versions",
+      );
+      setVersions(result.versions);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Version history could not be loaded.");
+    } finally {
+      setLoadingVersions(false);
+    }
+  }
+
+  return (
+    <details className="draft-editor">
+      <summary>Edit draft and view history</summary>
+      <div className="draft-editor__fields">
+        <label>Draft title<input value={title} maxLength={160} onChange={(event) => setTitle(event.target.value)} /></label>
+        <label>Opening hook<textarea rows={2} maxLength={300} value={hook} onChange={(event) => setHook(event.target.value)} /></label>
+        <label>Caption<textarea rows={4} maxLength={4000} value={caption} onChange={(event) => setCaption(event.target.value)} /></label>
+        <label>Post body<textarea rows={5} maxLength={8000} value={body} onChange={(event) => setBody(event.target.value)} /></label>
+        <label>Call to action<input maxLength={600} value={callToAction} onChange={(event) => setCallToAction(event.target.value)} /></label>
+        <label>Hashtags (separate with spaces)<input value={hashtags} onChange={(event) => setHashtags(event.target.value)} /></label>
+        <label>Video / reel script<textarea rows={5} maxLength={8000} value={script} onChange={(event) => setScript(event.target.value)} /></label>
+      </div>
+      <div className="draft-editor__actions">
+        <button type="button" className="button button--primary button--small" disabled={saving} onClick={() => void save()}>
+          {saving ? "Saving version…" : "Save new version"}
+        </button>
+        <button type="button" className="button button--muted button--small" onClick={() => void loadVersions()}>
+          {showVersions ? "Hide history" : "Version history"}
+        </button>
+      </div>
+      {message && <p className="draft-editor__message" role="status">{message}</p>}
+      {showVersions && (
+        <div className="draft-editor__history">
+          {loadingVersions ? <p>Loading versions…</p> : versions.map((version) => (
+            <article key={version.id}>
+              <strong>Version {version.version_number} · {version.title}</strong>
+              <p>{version.caption || version.body || version.hook}</p>
+              <small>{new Date(version.created_at).toLocaleString()}</small>
+            </article>
+          ))}
+        </div>
+      )}
+    </details>
+  );
+}
+
 export default function StudioPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -754,6 +874,7 @@ export default function StudioPage() {
                     {item.metadata.fact_check_notes?.length ? (
                       <div className="generated-draft__checks"><strong>Claims to verify before publishing</strong><ul>{item.metadata.fact_check_notes.map((note, index) => <li key={index}>{note}</li>)}</ul></div>
                     ) : null}
+                    <DraftEditor key={item.id} item={item} onSaved={() => refreshContentItems(selectedWorkspace)} />
                     {item.hashtags.length > 0 && <p className="generated-draft__hashtags">{item.hashtags.join(" ")}</p>}
                     <div className="generated-draft__footer">
                       <span><ShieldCheck size={13} /> Draft only · Not published</span>
