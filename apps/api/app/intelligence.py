@@ -168,12 +168,16 @@ async def list_items(
             text("""
                 SELECT i.id, i.title, i.topic, i.source_count, i.evidence_status,
                        i.relevance_score, i.workflow_state, i.first_seen_at, i.last_seen_at,
-                       p.display_name AS provider_name,
+                       p.display_name AS provider_name,p.source_family,p.provider_type,
                        (SELECT jsonb_agg(jsonb_build_object(
-                           'title', e.title, 'url', e.article_url, 'domain', e.source_domain,
-                           'indexed_at', e.indexed_at
+                           'id',e.id::text,'title',e.title,'url',e.article_url,'domain',e.source_domain,
+                           'provider_key',e.provider_key,'evidence_kind',e.evidence_kind,
+                           'source_country',e.source_country,'source_language',e.source_language,
+                           'indexed_at',e.indexed_at,'metadata',e.metadata,
+                           'source_family',ep.source_family,'provider_name',ep.display_name
                        ) ORDER BY e.last_seen_at DESC)
                         FROM app.intelligence_evidence e
+                        JOIN app.intelligence_source_providers ep ON ep.provider_key=e.provider_key
                         WHERE e.item_id=i.id AND e.workspace_id=i.workspace_id) AS evidence
                 FROM app.intelligence_items i
                 JOIN app.intelligence_source_providers p ON p.provider_key=i.source_provider
@@ -189,7 +193,8 @@ async def list_items(
         "relevance_score": row["relevance_score"], "workflow_state": row["workflow_state"],
         "first_seen_at": row["first_seen_at"].isoformat(),
         "last_seen_at": row["last_seen_at"].isoformat(),
-        "provider_name": row["provider_name"], "evidence": row["evidence"] or [],
+        "provider_name": row["provider_name"], "source_family": row["source_family"],
+        "provider_type": row["provider_type"], "evidence": row["evidence"] or [],
     } for row in rows]}
 
 
@@ -226,6 +231,7 @@ async def list_runs(
         result = await connection.execute(
             text("""
                 SELECT id, trigger_type, status, topics_checked, articles_seen, new_items,
+                       providers_checked,source_failures,social_samples,academic_records,
                        error_code, started_at, completed_at
                 FROM app.intelligence_runs WHERE workspace_id=:id
                 ORDER BY started_at DESC LIMIT 10
@@ -236,7 +242,9 @@ async def list_runs(
     return {"runs": [{
         "id": str(row["id"]), "trigger_type": row["trigger_type"], "status": row["status"],
         "topics_checked": row["topics_checked"], "articles_seen": row["articles_seen"],
-        "new_items": row["new_items"], "error_code": row["error_code"],
+        "new_items": row["new_items"], "providers_checked": row["providers_checked"],
+        "source_failures": row["source_failures"], "social_samples": row["social_samples"],
+        "academic_records": row["academic_records"], "error_code": row["error_code"],
         "started_at": row["started_at"].isoformat(),
         "completed_at": row["completed_at"].isoformat() if row["completed_at"] else None,
     } for row in rows]}
