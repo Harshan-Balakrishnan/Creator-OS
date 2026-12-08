@@ -12,12 +12,20 @@ from app.db import engine, set_user_context
 
 router = APIRouter(prefix="/api/v1/intelligence", tags=["global intelligence"])
 
+ResearchLanguage = Literal[
+    "en", "si", "ta", "es", "fr", "de", "pt", "ar", "hi", "zh", "ja", "ko",
+    "ru", "id", "tr", "sw", "bn", "ur", "it", "nl", "vi", "th",
+]
+
+
 class WatchSettingsRequest(BaseModel):
     workspace_id: UUID
     enabled: bool = False
     topics: list[str] = Field(default_factory=list, max_length=5)
     regions: list[str] = Field(default_factory=lambda: ["global"], max_length=10)
-    languages: list[Literal["en", "si", "ta"]] = Field(default_factory=lambda: ["en"], min_length=1, max_length=3)
+    languages: list[ResearchLanguage] = Field(
+        default_factory=lambda: ["en", "si", "ta"], min_length=1, max_length=12
+    )
     cadence_minutes: Literal[60, 360, 720, 1440] = 360
     autonomy_mode: Literal["manual", "research"] = "manual"
     max_items_per_day: int = Field(default=30, ge=10, le=100)
@@ -41,6 +49,13 @@ class WatchSettingsRequest(BaseModel):
         if len(set(cleaned)) != len(cleaned):
             raise ValueError("Regions must be unique.")
         return cleaned
+
+    @field_validator("languages")
+    @classmethod
+    def unique_languages(cls, values: list[str]) -> list[str]:
+        if len(set(values)) != len(values):
+            raise ValueError("Research languages must be unique.")
+        return values
 
 
 async def _workspace(connection, workspace_id: UUID) -> None:
