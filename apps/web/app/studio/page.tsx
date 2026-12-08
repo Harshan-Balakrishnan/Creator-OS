@@ -363,7 +363,7 @@ export default function StudioPage() {
           body: JSON.stringify({ workspace_id: selectedWorkspace, consent: true, count: 5 }),
         },
       );
-      setCreatorIdeas(result.ideas);
+      await loadCreatorIdeas(selectedWorkspace);
       setIdeaMessage(result.message);
     } catch (err) {
       setIdeaMessage(err instanceof Error ? err.message : "Creator OS could not generate ideas.");
@@ -515,6 +515,7 @@ export default function StudioPage() {
 
   async function selectWorkspace(workspaceId: string) {
     setAiConsent(false);
+    setIdeaConsent(false);
     setSelectedWorkspace(workspaceId);
     const selected = workspaces.find((item) => item.id === workspaceId);
     if (selected) setLanguage(selected.default_language);
