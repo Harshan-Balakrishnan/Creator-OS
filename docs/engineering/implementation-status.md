@@ -93,7 +93,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 ## Global Intelligence Watchtower groundwork
 
 - Monitoring is opt-in per workspace; automatic polling requires the explicit `research` autonomy setting.
-- Initial connector uses GDELT DOC 2.0 for news-index metadata. This is not exhaustive global coverage and does not establish truth or source credibility.
+- Initial connector uses GDELT DOC 2.0 for news-index metadata. This is not exhaustive global coverage and does not establish truth or source credibility. The proactive idea engine may use these workspace discoveries as context, but the Watchtower itself does not independently verify stories.
 - Article evidence is retained as links and metadata; no article body is copied into the application.
 - Repeated headlines are deduplicated with Unicode-aware normalisation; independent source domains are counted as corroboration indicators, not fact verification.
 - Scheduled work is claimed in small batches, respects a per-workspace daily discovery cap and is pauseable.
