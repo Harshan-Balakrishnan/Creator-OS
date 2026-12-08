@@ -743,3 +743,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .creator-idea__actions { align-items: stretch; }
   .creator-idea__actions .button { width: 100%; margin-left: 0; }
 }
+
+
+.watch-item__caveat {
+  margin: 7px 0 8px; padding: 7px 9px; border-left: 2px solid #d5a34b;
+  border-radius: 0 7px 7px 0; color: #75613c; background: #fbf7ed;
+  font-size: 10px; line-height: 1.55;
+}
+.creator-idea__evidence-note {
+  margin: 10px 0 0; color: #85899a; font-size: 10px; line-height: 1.6;
+}
