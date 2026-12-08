@@ -34,6 +34,22 @@ class GenerateDraftRequest(BaseModel):
     consent: Literal[True]
 
 
+class UpdateDraftRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    title: str | None = Field(default=None, min_length=2, max_length=160)
+    hook: str | None = Field(default=None, max_length=300)
+    caption: str | None = Field(default=None, max_length=4000)
+    body: str | None = Field(default=None, max_length=8000)
+    call_to_action: str | None = Field(default=None, max_length=600)
+    hashtags: list[str] | None = Field(default=None, max_length=15)
+    script: str | None = Field(default=None, max_length=8000)
+
+    @classmethod
+    def validate_non_empty(cls, values):
+        return values
+
+
 def _brief_payload(row) -> dict[str, Any]:
     return {
         "id": str(row["id"]),
@@ -425,4 +441,156 @@ async def generate_brief_draft(
                 0,
             ),
         },
+    }
+
+
+@router.get("/items/{item_id}/versions")
+async def list_content_versions(
+    item_id: UUID,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> dict:
+    async with engine.begin() as connection:
+        await set_user_context(connection, user.id)
+        result = await connection.execute(
+            text(
+                "SELECT cv.id, cv.version_number, cv.title, cv.language, cv.target_platform, "
+                "cv.hook, cv.caption, cv.body, cv.call_to_action, cv.hashtags, cv.script, "
+                "cv.metadata, cv.created_at "
+                "FROM app.content_versions cv "
+                "JOIN app.content_items ci ON ci.id = cv.content_item_id "
+                "AND ci.workspace_id = cv.workspace_id "
+                "WHERE ci.id = :item_id "
+                "ORDER BY cv.version_number DESC"
+            ),
+            {"item_id": item_id},
+        )
+        rows = result.mappings().all()
+        if not rows:
+            raise HTTPException(status_code=404, detail="Content item not found.")
+
+    return {
+        "versions": [
+            {
+                "id": str(row["id"]),
+                "version_number": row["version_number"],
+                "title": row["title"] or "",
+                "language": row["language"],
+                "target_platform": row["target_platform"],
+                "hook": row["hook"] or "",
+                "caption": row["caption"] or "",
+                "body": row["body"] or "",
+                "call_to_action": row["call_to_action"] or "",
+                "hashtags": row["hashtags"] or [],
+                "script": row["script"] or "",
+                "metadata": row["metadata"] or {},
+                "created_at": row["created_at"].isoformat(),
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.patch("/items/{item_id}")
+async def update_content_draft(
+    item_id: UUID,
+    payload: UpdateDraftRequest,
+    user: AuthenticatedUser = Depends(require_authenticated_csrf),
+) -> dict:
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="Provide at least one field to update.")
+
+    async with engine.begin() as connection:
+        await set_user_context(connection, user.id)
+        result = await connection.execute(
+            text(
+                "SELECT ci.workspace_id, ci.status, cv.id AS version_id, cv.version_number, "
+                "cv.title, cv.language, cv.target_platform, cv.hook, cv.caption, cv.body, "
+                "cv.call_to_action, cv.hashtags, cv.script, cv.metadata "
+                "FROM app.content_items ci "
+                "JOIN app.content_versions cv ON cv.id = ci.current_version_id "
+                "AND cv.content_item_id = ci.id AND cv.workspace_id = ci.workspace_id "
+                "WHERE ci.id = :item_id FOR UPDATE OF ci"
+            ),
+            {"item_id": item_id},
+        )
+        current = result.mappings().first()
+        if current is None:
+            raise HTTPException(status_code=404, detail="Content item not found.")
+        if current["status"] != "draft":
+            raise HTTPException(
+                status_code=409,
+                detail="Only private drafts can be edited. Approved or published content is locked.",
+            )
+
+        workspace_id = current["workspace_id"]
+        can_edit = await connection.scalar(
+            text("SELECT app.can_edit_workspace(:workspace_id)"),
+            {"workspace_id": workspace_id},
+        )
+        if not can_edit:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You need workspace editing permission to edit this draft.",
+            )
+
+        merged = {
+            "title": current["title"] or "",
+            "hook": current["hook"] or "",
+            "caption": current["caption"] or "",
+            "body": current["body"] or "",
+            "call_to_action": current["call_to_action"] or "",
+            "hashtags": current["hashtags"] or [],
+            "script": current["script"] or "",
+        }
+        merged.update(changes)
+        version_id = uuid4()
+        next_version = current["version_number"] + 1
+        metadata = current["metadata"] or {}
+        metadata = dict(metadata)
+        metadata["revision"] = {
+            "type": "user_edit",
+            "based_on_version": current["version_number"],
+            "saved_at": datetime.now(UTC).isoformat(),
+        }
+
+        await connection.execute(
+            text(
+                "INSERT INTO app.content_versions "
+                "(id, workspace_id, content_item_id, version_number, title, language, target_platform, "
+                "hook, caption, body, call_to_action, hashtags, script, metadata, created_by) "
+                "VALUES (:id, :workspace_id, :item_id, :version_number, :title, :language, :target_platform, "
+                ":hook, :caption, :body, :call_to_action, CAST(:hashtags AS JSONB), :script, "
+                "CAST(:metadata AS JSONB), :created_by)"
+            ),
+            {
+                "id": version_id,
+                "workspace_id": workspace_id,
+                "item_id": item_id,
+                "version_number": next_version,
+                **{key: merged[key] for key in ("title", "hook", "caption", "body", "call_to_action", "script")},
+                "language": current["language"],
+                "target_platform": current["target_platform"],
+                "hashtags": json.dumps(merged["hashtags"], ensure_ascii=False),
+                "metadata": json.dumps(metadata, ensure_ascii=False),
+                "created_by": user.id,
+            },
+        )
+        await connection.execute(
+            text(
+                "UPDATE app.content_items SET title = :title, current_version_id = :version_id, updated_at = now() "
+                "WHERE id = :item_id AND workspace_id = :workspace_id"
+            ),
+            {
+                "title": merged["title"],
+                "version_id": version_id,
+                "item_id": item_id,
+                "workspace_id": workspace_id,
+            },
+        )
+
+    return {
+        "item": {"id": str(item_id), "title": merged["title"], "status": "draft"},
+        "version": {"id": str(version_id), "version_number": next_version},
+        "message": "Your edits have been saved as a new version. Previous versions remain available.",
     }
