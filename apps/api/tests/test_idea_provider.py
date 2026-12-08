@@ -2,7 +2,6 @@ import json
 
 import pytest
 
-from app.ai_provider import AIProviderError
 from app.idea_provider import (
     AIIdeaGenerationResult,
     CreatorIdea,
