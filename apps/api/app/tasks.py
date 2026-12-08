@@ -1,11 +1,12 @@
 import hashlib
+import json
 import time
 
 import psycopg
 
 from app.celery_app import celery_app
 from app.config import get_settings
-from app.intelligence_provider import search_gdelt
+from app.intelligence_provider import search_arxiv, search_bluesky, search_gdelt
 
 
 @celery_app.task(name="creator_os.healthcheck")
@@ -17,10 +18,82 @@ def _database_url() -> str:
     return get_settings().database_url.replace("postgresql+psycopg://", "postgresql://", 1)
 
 
+def _persist_discovery(
+    *,
+    database_url: str,
+    workspace_id: str,
+    user_id: str,
+    topic: str,
+    record: dict,
+) -> tuple[bool, int]:
+    with psycopg.connect(database_url) as connection:
+        connection.execute("SELECT set_config('app.user_id', %s, true)", (user_id,))
+        item_id, inserted = connection.execute(
+            """INSERT INTO app.intelligence_items
+            (workspace_id,created_by,story_key,title,topic,source_provider,source_count,evidence_status,relevance_score)
+            VALUES (%s,%s,%s,%s,%s,%s,0,'single_source',50)
+            ON CONFLICT (workspace_id,story_key) DO UPDATE SET
+              last_seen_at=now(),updated_at=now()
+            RETURNING id,(xmax=0) AS inserted""",
+            (
+                workspace_id,
+                user_id,
+                record["story_key"],
+                record["title"][:600],
+                topic[:100],
+                record["provider_key"],
+            ),
+        ).fetchone()
+
+        url_hash = hashlib.sha256(record["url"].encode("utf-8")).hexdigest()
+        connection.execute(
+            """INSERT INTO app.intelligence_evidence
+            (workspace_id,item_id,url_hash,provider_key,evidence_kind,title,article_url,
+             source_domain,source_country,source_language,indexed_at,metadata)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb)
+            ON CONFLICT (workspace_id,item_id,url_hash) DO UPDATE SET
+              last_seen_at=now(),provider_key=EXCLUDED.provider_key,
+              evidence_kind=EXCLUDED.evidence_kind,metadata=EXCLUDED.metadata""",
+            (
+                workspace_id,
+                item_id,
+                url_hash,
+                record["provider_key"],
+                record["evidence_kind"],
+                record["title"][:600],
+                record["url"][:2048],
+                record["domain"][:255],
+                record.get("source_country"),
+                record.get("source_language"),
+                record.get("indexed_at"),
+                json.dumps(record.get("metadata") or {}, ensure_ascii=False),
+            ),
+        )
+        news_domains = connection.execute(
+            """SELECT count(DISTINCT source_domain)
+            FROM app.intelligence_evidence
+            WHERE workspace_id=%s AND item_id=%s AND evidence_kind='news_article'""",
+            (workspace_id, item_id),
+        ).fetchone()[0]
+        connection.execute(
+            """UPDATE app.intelligence_items
+            SET source_count=%s,
+                evidence_status=CASE WHEN %s >= 2 THEN 'multi_source' ELSE 'single_source' END,
+                last_seen_at=now(),updated_at=now()
+            WHERE id=%s AND workspace_id=%s""",
+            (news_domains, news_domains, item_id, workspace_id),
+        )
+        connection.commit()
+    sample_size = int((record.get("metadata") or {}).get("sample_size") or 0)
+    return bool(inserted), sample_size
+
+
 @celery_app.task(name="creator_os.intelligence.scan_workspace", bind=True, max_retries=2)
 def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> dict:
     database_url = _database_url()
     articles_seen = new_items = topics_checked = 0
+    source_failures = social_samples = academic_records = 0
+    providers_succeeded: set[str] = set()
     status = "success"
     error_code = None
     try:
@@ -43,62 +116,113 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
             connection.execute("UPDATE app.intelligence_runs SET status='running' WHERE id=%s", (run_id,))
             connection.commit()
 
+        arxiv_requests = 0
         for topic in topics[:5]:
             if remaining <= 0:
                 break
             topics_checked += 1
-            for region in regions[:3]:
+
+            # News coverage is queried by selected region and language.
+            for region in regions[:10]:
                 if remaining <= 0:
                     break
                 for language in languages[:3]:
                     if remaining <= 0:
                         break
                     try:
-                        articles = search_gdelt(topic, language, min(5, remaining), region)
+                        records = search_gdelt(topic, language, min(5, remaining), region)
+                        providers_succeeded.add("gdelt_doc")
                     except Exception:
+                        source_failures += 1
                         continue
-                    for article in articles:
+                    for record in records:
                         if remaining <= 0:
                             break
                         articles_seen += 1
+                        inserted, _ = _persist_discovery(
+                            database_url=database_url,
+                            workspace_id=workspace_id,
+                            user_id=user_id,
+                            topic=topic,
+                            record=record,
+                        )
+                        new_items += int(inserted)
                         remaining -= 1
-                        with psycopg.connect(database_url) as connection:
-                            connection.execute("SELECT set_config('app.user_id', %s, true)", (user_id,))
-                            item_id, inserted = connection.execute(
-                                """INSERT INTO app.intelligence_items
-                                (workspace_id,created_by,story_key,title,topic,source_provider,source_count,evidence_status,relevance_score)
-                                VALUES (%s,%s,%s,%s,%s,'gdelt_doc',0,'single_source',50)
-                                ON CONFLICT (workspace_id,story_key) DO UPDATE SET last_seen_at=now(),updated_at=now()
-                                RETURNING id,(xmax=0) AS inserted""",
-                                (workspace_id,user_id,article["story_key"],article["title"][:600],topic[:100]),
-                            ).fetchone()
-                            new_items += int(inserted)
-                            url_hash = hashlib.sha256(article["url"].encode()).hexdigest()
-                            connection.execute(
-                                """INSERT INTO app.intelligence_evidence
-                                (workspace_id,item_id,url_hash,title,article_url,source_domain,source_language,indexed_at)
-                                VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
-                                ON CONFLICT (workspace_id,item_id,url_hash) DO UPDATE SET last_seen_at=now()""",
-                                (workspace_id,item_id,url_hash,article["title"][:600],article["url"],article["domain"],language,article["indexed_at"]),
-                            )
-                            evidence_count = connection.execute(
-                                "SELECT count(DISTINCT source_domain) FROM app.intelligence_evidence WHERE workspace_id=%s AND item_id=%s",
-                                (workspace_id,item_id),
-                            ).fetchone()[0]
-                            connection.execute(
-                                """UPDATE app.intelligence_items SET source_count=%s,evidence_status=%s,last_seen_at=now()
-                                WHERE id=%s AND workspace_id=%s""",
-                                (evidence_count,"multi_source" if evidence_count >= 2 else "single_source",item_id,workspace_id),
-                            )
-                            connection.commit()
-                    time.sleep(0.1)
+                        time.sleep(0.05)
+
+            # Social listening is a bounded public sample. The API does not provide
+            # dependable geographic attribution, so never label it as regional sentiment.
+            for language in languages[:3]:
+                if remaining <= 0:
+                    break
+                try:
+                    records = search_bluesky(topic, language, min(100, remaining))
+                    providers_succeeded.add("bluesky_public")
+                except Exception:
+                    source_failures += 1
+                    continue
+                for record in records:
+                    if remaining <= 0:
+                        break
+                    articles_seen += 1
+                    inserted, sample_size = _persist_discovery(
+                        database_url=database_url,
+                        workspace_id=workspace_id,
+                        user_id=user_id,
+                        topic=topic,
+                        record=record,
+                    )
+                    new_items += int(inserted)
+                    social_samples += sample_size
+                    remaining -= 1
+
+            # Academic search is global and English-language. Respect arXiv's
+            # conservative request cadence; preprints are not treated as peer reviewed.
+            if "en" in languages and remaining > 0:
+                if arxiv_requests:
+                    time.sleep(3.0)
+                try:
+                    records = search_arxiv(topic, min(5, remaining))
+                    providers_succeeded.add("arxiv_api")
+                    arxiv_requests += 1
+                except Exception:
+                    source_failures += 1
+                    records = []
+                for record in records:
+                    if remaining <= 0:
+                        break
+                    articles_seen += 1
+                    inserted, _ = _persist_discovery(
+                        database_url=database_url,
+                        workspace_id=workspace_id,
+                        user_id=user_id,
+                        topic=topic,
+                        record=record,
+                    )
+                    new_items += int(inserted)
+                    academic_records += 1
+                    remaining -= 1
+
+        if not providers_succeeded:
+            raise RuntimeError("source_unavailable")
 
         with psycopg.connect(database_url) as connection:
             connection.execute("SELECT set_config('app.user_id', %s, true)", (user_id,))
             connection.execute(
                 """UPDATE app.intelligence_runs SET status='success',topics_checked=%s,articles_seen=%s,
-                new_items=%s,completed_at=now() WHERE id=%s AND workspace_id=%s""",
-                (topics_checked,articles_seen,new_items,run_id,workspace_id),
+                new_items=%s,providers_checked=%s,source_failures=%s,social_samples=%s,
+                academic_records=%s,completed_at=now() WHERE id=%s AND workspace_id=%s""",
+                (
+                    topics_checked,
+                    articles_seen,
+                    new_items,
+                    len(providers_succeeded),
+                    source_failures,
+                    social_samples,
+                    academic_records,
+                    run_id,
+                    workspace_id,
+                ),
             )
             connection.execute(
                 """UPDATE app.intelligence_watch_settings SET last_checked_at=now(),last_status='success',
@@ -115,14 +239,40 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
         try:
             with psycopg.connect(database_url) as connection:
                 connection.execute("SELECT set_config('app.user_id', %s, true)", (user_id,))
-                connection.execute("UPDATE app.intelligence_runs SET status=%s,error_code=%s,completed_at=now() WHERE id=%s", (status,code,run_id))
-                connection.execute("UPDATE app.intelligence_watch_settings SET last_status=%s,last_error_code=%s WHERE workspace_id=%s", (status,code,workspace_id))
+                connection.execute(
+                    """UPDATE app.intelligence_runs SET status=%s,error_code=%s,
+                    providers_checked=%s,source_failures=%s,social_samples=%s,
+                    academic_records=%s,completed_at=now() WHERE id=%s""",
+                    (
+                        status,
+                        code,
+                        len(providers_succeeded),
+                        source_failures,
+                        social_samples,
+                        academic_records,
+                        run_id,
+                    ),
+                )
+                connection.execute(
+                    "UPDATE app.intelligence_watch_settings SET last_status=%s,last_error_code=%s WHERE workspace_id=%s",
+                    (status,code,workspace_id),
+                )
                 connection.commit()
         except Exception:
             pass
         if code == "source_unavailable" and self.request.retries < self.max_retries:
             raise self.retry(countdown=30 * (self.request.retries + 1)) from exc
-    return {"status":status,"topics_checked":topics_checked,"articles_seen":articles_seen,"new_items":new_items,"error_code":error_code}
+    return {
+        "status":status,
+        "topics_checked":topics_checked,
+        "articles_seen":articles_seen,
+        "new_items":new_items,
+        "providers_checked":len(providers_succeeded),
+        "source_failures":source_failures,
+        "social_samples":social_samples,
+        "academic_records":academic_records,
+        "error_code":error_code,
+    }
 
 
 @celery_app.task(name="creator_os.intelligence.dispatch_due")
