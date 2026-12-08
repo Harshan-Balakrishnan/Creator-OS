@@ -688,3 +688,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .draft-editor__fields { grid-template-columns: 1fr; }
   .draft-editor__fields label:nth-child(n) { grid-column: auto; }
 }
+
+.generated-draft__cta, .generated-draft__visual { margin: 0; color: #62677d; font-size: 11px; line-height: 1.65; }
+.generated-draft__cta strong { color: #4c8a68; }
+.generated-draft__visual strong { color: #6254c8; }
+.generated-draft details ul { display: grid; gap: 7px; padding-left: 18px; line-height: 1.65; }
