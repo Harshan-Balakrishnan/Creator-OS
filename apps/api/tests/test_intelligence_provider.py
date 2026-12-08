@@ -88,7 +88,7 @@ def test_bluesky_search_retains_only_aggregate_sample_metadata(monkeypatch) -> N
     assert records[0]["metadata"]["representative_poll"] is False
     assert records[0]["metadata"]["post_text_retained"] is False
     assert records[0]["metadata"]["author_identifiers_retained"] is False
-    serialised = json.dumps(records, ensure_ascii=False)
+    serialised = json.dumps(records, ensure_ascii=False, default=str)
     assert "private sample text" not in serialised
     assert "private-handle.example" not in serialised
 
