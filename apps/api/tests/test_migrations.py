@@ -95,3 +95,9 @@ def test_multi_source_intelligence_migration_tracks_provenance_and_coverage() ->
     assert "source_failures" in sql
     assert "post text, handles and author identifiers are not stored" in sql
     assert "not necessarily peer reviewed" in sql
+
+
+def test_global_research_language_migration_expands_watchtower_coverage() -> None:
+    sql = (MIGRATIONS_DIR / "0015_global_research_language_coverage.sql").read_text(encoding="utf-8")
+    assert "DROP CONSTRAINT intelligence_watch_settings_languages_check" in sql
+    assert "jsonb_array_length(languages) BETWEEN 1 AND 12" in sql
