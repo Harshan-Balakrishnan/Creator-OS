@@ -5,8 +5,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from app import content as content_module
+from app import content as content_module, ideas as ideas_module
 from app.ai_provider import AIGenerationResult, GeneratedDraft
+from app.idea_provider import AIIdeaGenerationResult, CreatorIdea, GeneratedIdeas
 from app.main import app
 
 RUN_API_INTEGRATION = os.getenv("RUN_API_INTEGRATION") == "1"
@@ -72,6 +73,13 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
                 "palette": "Forest green and warm cream",
             },
             "preferred_languages": ["en", "si", "ta"],
+            "niche": "Practical small-business education",
+            "target_audience": "First-time Sri Lankan business owners",
+            "creator_goals": ["education", "community"],
+            "preferred_platforms": ["facebook", "instagram"],
+            "content_pillars": ["business basics", "customer service"],
+            "preferred_formats": ["carousel", "reel", "text_post"],
+            "avoid_topics": ["political persuasion"],
         }
         brand_save = client.put(
             f"/api/v1/workspaces/{workspace_id}/brand-profile",
@@ -103,6 +111,84 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         )
         assert brand_update.status_code == 200, brand_update.text
         assert brand_update.json()["profile"]["brand_name"] == "Updated Creator Studio"
+        assert brand_update.json()["profile"]["niche"] == "Practical small-business education"
+        assert brand_update.json()["profile"]["preferred_platforms"] == ["facebook", "instagram"]
+
+        missing_idea_consent = client.post(
+            "/api/v1/ideas/generate",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={"workspace_id": workspace_id, "consent": False, "count": 5},
+        )
+        assert missing_idea_consent.status_code == 422
+
+        async def fake_generate_creator_ideas(**kwargs):
+            assert kwargs["profile"]["niche"] == "Practical small-business education"
+            assert kwargs["profile"]["target_audience"] == "First-time Sri Lankan business owners"
+            return AIIdeaGenerationResult(
+                ideas=GeneratedIdeas(ideas=[
+                    CreatorIdea(
+                        title="A first-time business owner's opening checklist",
+                        concept="Create a simple checklist that helps a first-time owner prepare before opening a small business.",
+                        why_it_fits="The creator teaches practical business basics to a beginner audience.",
+                        audience_value="The audience gets a short sequence they can save and use.",
+                        content_format="carousel",
+                        target_platform="facebook",
+                        language="en",
+                        hook="Opening your first business? Check these five things first.",
+                        timing_reason="Evergreen educational idea based on the saved profile.",
+                        source_refs=[],
+                        relevance_score=94,
+                        freshness_score=62,
+                        confidence_score=91,
+                    )
+                ]),
+                response_id="resp_test_creator_ideas",
+                model=kwargs["model"],
+                input_tokens=350,
+                output_tokens=480,
+            )
+
+        monkeypatch.setattr(ideas_module.settings, "openai_api_key", SecretStr("test-key"))
+        monkeypatch.setattr(ideas_module.settings, "ai_daily_generation_limit", 2)
+        monkeypatch.setattr(content_module.settings, "ai_daily_generation_limit", 2)
+        monkeypatch.setattr(ideas_module, "generate_creator_ideas", fake_generate_creator_ideas)
+
+        idea_generation = client.post(
+            "/api/v1/ideas/generate",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={"workspace_id": workspace_id, "consent": True, "count": 5},
+        )
+        assert idea_generation.status_code == 201, idea_generation.text
+        assert len(idea_generation.json()["ideas"]) == 1
+        assert idea_generation.json()["ideas"][0]["target_platform"] == "facebook"
+        assert idea_generation.json()["ideas"][0]["priority_score"] > 0
+        creator_idea_id = idea_generation.json()["ideas"][0]["id"]
+
+        idea_list = client.get(f"/api/v1/ideas?workspace_id={workspace_id}")
+        assert idea_list.status_code == 200
+        assert len(idea_list.json()["ideas"]) == 1
+        assert idea_list.json()["ideas"][0]["workflow_state"] == "suggested"
+
+        save_idea = client.patch(
+            f"/api/v1/ideas/{creator_idea_id}?workspace_id={workspace_id}&state=saved",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+        )
+        assert save_idea.status_code == 200
+        assert save_idea.json()["workflow_state"] == "saved"
+
+        convert_idea = client.post(
+            f"/api/v1/ideas/{creator_idea_id}/convert?workspace_id={workspace_id}",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+        )
+        assert convert_idea.status_code == 201, convert_idea.text
+        converted_brief_id = convert_idea.json()["brief"]["id"]
+        assert convert_idea.json()["brief"]["target_platform"] == "facebook"
+
+        duplicate_conversion = client.post(
+            f"/api/v1/ideas/{creator_idea_id}/convert?workspace_id={workspace_id}",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+        )
+        assert duplicate_conversion.status_code == 409
 
         workspaces_response = client.get("/api/v1/workspaces")
         assert workspaces_response.status_code == 200
@@ -232,8 +318,9 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
             f"/api/v1/content/briefs?workspace_id={workspace_id}"
         )
         assert brief_list_response.status_code == 200
-        assert len(brief_list_response.json()["briefs"]) == 1
-        assert brief_list_response.json()["briefs"][0]["topic"] == "A new product launch for our community"
+        assert len(brief_list_response.json()["briefs"]) == 2
+        assert any(brief["id"] == converted_brief_id for brief in brief_list_response.json()["briefs"])
+        assert any(brief["topic"] == "A new product launch for our community" for brief in brief_list_response.json()["briefs"])
 
         watch_save = client.put(
             "/api/v1/intelligence/settings",
@@ -305,3 +392,6 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         )
         assert foreign_briefs.status_code == 200
         assert foreign_briefs.json()["briefs"] == []
+        foreign_ideas = client.get(f"/api/v1/ideas?workspace_id={workspace_id}")
+        assert foreign_ideas.status_code == 200
+        assert foreign_ideas.json()["ideas"] == []
