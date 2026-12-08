@@ -1,5 +1,4 @@
 import hashlib
-import html
 import json
 import re
 from datetime import UTC, datetime
@@ -168,7 +167,7 @@ def search_arxiv(topic: str, limit: int = 5) -> list[dict]:
         if not match:
             return ""
         raw_text = re.sub(r"<[^>]+>", "", match.group(1))
-        return html.unescape(raw_text).strip()
+        return (raw_text.replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>').replace('&quot;', '"').replace('&#39;', "'")).strip()
 
     results = []
     entries = re.findall(r"<entry(?:\s[^>]*)?>(.*?)</entry>", xml_text, flags=re.DOTALL)
