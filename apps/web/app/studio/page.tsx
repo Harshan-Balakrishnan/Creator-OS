@@ -1308,7 +1308,7 @@ export default function StudioPage() {
                 </label>
                 <label>Audience-market search context (comma separated)
                   <input value={watchRegions} onChange={(event) => setWatchRegions(event.target.value)} placeholder="global, Sri Lanka, India" maxLength={500} />
-                  <span className="field-hint">These are search context terms, not guaranteed geographic filters. Some sources report publisher country; others have no reliable geography.</span>
+                  <span className="field-hint">Country names filter GDELT publisher country, not story location. Broad regions are context terms only; Bluesky and academic samples may not have reliable geography.</span>
                 </label>
                 <label>Research languages (up to 12 two-letter codes)
                   <input value={watchLanguages} onChange={(event) => setWatchLanguages(event.target.value)} placeholder="en, si, ta, hi, ar, fr, es, zh" maxLength={120} />
