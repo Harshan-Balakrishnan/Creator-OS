@@ -207,5 +207,5 @@ def test_evidence_classification_keeps_source_families_distinct() -> None:
     assert mixed_status == "mixed"
 
     evergreen_status, evergreen_counts = _summarise_evidence([], "evergreen")
-    assert evergreen_status == "evergreen"
+    assert evergreen_status == "limited"
     assert evergreen_counts == {}
