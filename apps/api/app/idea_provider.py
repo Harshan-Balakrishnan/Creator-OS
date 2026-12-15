@@ -3,17 +3,18 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import httpx
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.ai_provider import AIProviderError, extract_output_text
+from app.languages import LANGUAGE_NAMES, LanguageCode, SUPPORTED_LANGUAGE_CODES
 
-IDEA_PROMPT_VERSION = "creator-ideas-v2-global-perspectives"
+IDEA_PROMPT_VERSION = "creator-ideas-v3-global-opportunity"
 
 CONTENT_FORMATS = (
     "text_post", "image_post", "carousel", "video", "reel", "story", "article", "other"
 )
 PLATFORMS = ("facebook", "instagram", "youtube", "tiktok", "linkedin", "x")
-LANGUAGES = ("en", "si", "ta")
+LANGUAGES = SUPPORTED_LANGUAGE_CODES
 
 IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -29,6 +30,14 @@ IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
                     "concept": {"type": "string"},
                     "why_it_fits": {"type": "string"},
                     "audience_value": {"type": "string"},
+                    "audience_problem": {"type": "string"},
+                    "unique_angle": {"type": "string"},
+                    "practical_takeaway": {"type": "string"},
+                    "risks_and_caveats": {"type": "string"},
+                    "regional_relevance": {"type": "string"},
+                    "opportunity_type": {"type": "string", "enum": ["timely", "evergreen", "seasonal", "educational", "industry_shift", "community_question", "data_story"]},
+                    "perspective_tags": {"type": "array", "maxItems": 8, "items": {"type": "string"}},
+                    "content_effort": {"type": "string", "enum": ["low", "medium", "high"]},
                     "content_format": {"type": "string", "enum": list(CONTENT_FORMATS)},
                     "target_platform": {"type": "string", "enum": list(PLATFORMS)},
                     "language": {"type": "string", "enum": list(LANGUAGES)},
@@ -41,7 +50,9 @@ IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
                 },
                 "required": [
                     "title", "concept", "why_it_fits", "audience_value",
-                    "content_format", "target_platform", "language", "hook",
+                    "audience_problem", "unique_angle", "practical_takeaway",
+                    "risks_and_caveats", "regional_relevance", "opportunity_type",
+                    "perspective_tags", "content_effort", "content_format", "target_platform", "language", "hook",
                     "timing_reason", "source_refs", "relevance_score",
                     "freshness_score", "confidence_score",
                 ],
@@ -61,17 +72,45 @@ class CreatorIdea(BaseModel):
     concept: str = Field(min_length=10, max_length=1600)
     why_it_fits: str = Field(min_length=10, max_length=1200)
     audience_value: str = Field(min_length=10, max_length=1200)
+    audience_problem: str = Field(min_length=5, max_length=1000)
+    unique_angle: str = Field(min_length=5, max_length=1200)
+    practical_takeaway: str = Field(min_length=5, max_length=1200)
+    risks_and_caveats: str = Field(default="", max_length=1200)
+    regional_relevance: str = Field(default="", max_length=500)
+    opportunity_type: Literal[
+        "timely", "evergreen", "seasonal", "educational", "industry_shift",
+        "community_question", "data_story"
+    ]
+    perspective_tags: list[str] = Field(default_factory=list, max_length=8)
+    content_effort: Literal["low", "medium", "high"] = "medium"
     content_format: Literal[
         "text_post", "image_post", "carousel", "video", "reel", "story", "article", "other"
     ]
     target_platform: Literal["facebook", "instagram", "youtube", "tiktok", "linkedin", "x"]
-    language: Literal["en", "si", "ta"]
+    language: LanguageCode
     hook: str = Field(min_length=3, max_length=500)
     timing_reason: str = Field(default="", max_length=1000)
     source_refs: list[str] = Field(default_factory=list, max_length=8)
     relevance_score: int = Field(ge=0, le=100)
     freshness_score: int = Field(ge=0, le=100)
     confidence_score: int = Field(ge=0, le=100)
+
+    @field_validator("perspective_tags")
+    @classmethod
+    def unique_perspectives(cls, value: list[str]) -> list[str]:
+        cleaned = [item.strip().lower() for item in value if item.strip()]
+        if any(len(item) > 60 for item in cleaned):
+            raise ValueError("Perspective tags must be at most 60 characters.")
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("Perspective tags must be unique.")
+        return cleaned
+
+    @field_validator("source_refs")
+    @classmethod
+    def unique_source_refs(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("Source references must be unique.")
+        return value
 
 
 class GeneratedIdeas(BaseModel):
@@ -105,6 +144,7 @@ def build_idea_prompt(
         "recent_content_history": recent_content[:20],
         "previous_idea_feedback": previous_ideas[:30],
         "recent_research_discoveries": research[:20],
+        "audience_regions": profile.get("audience_regions", []),
         "current_date_utc": current_date,
         "requested_idea_count": count,
     }
@@ -122,7 +162,10 @@ def build_idea_prompt(
         "assumptions when the evidence is global or geographically unclear.\\n"
         "Return distinct, practical ideas ranked from strongest to weakest. Each idea must explain why it fits "
         "this creator and what useful value it gives the stated audience. Prefer the creator's selected "
-        "platforms, formats, goals and languages. Respect avoided topics and recent content history.\\n"
+        "platforms, formats, goals and languages. Respect avoided topics and recent content history. "
+        "For every idea, explicitly state the audience_problem, unique_angle, practical_takeaway, "
+        "risks_and_caveats, regional_relevance, opportunity_type, perspective_tags and content_effort. "
+        "Do not claim local relevance without evidence or a creator-specified audience region.\\n"
         "Evidence discipline is mandatory. The research context contains source metadata and headlines, not "
         "necessarily the full article or original study. Never imply that you read a linked article or paper "
         "unless its full text was supplied. Treat news-index records as discovery leads, not verified facts. "
