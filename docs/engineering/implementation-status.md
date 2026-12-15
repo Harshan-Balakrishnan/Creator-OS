@@ -145,3 +145,15 @@ The first-pass worldwide creator-market, competitor, platform API, evidence-qual
 ## Safety and release status
 
 No real social account has been connected, no post has been published and no production backend infrastructure has been provisioned. No live OpenAI API key is configured and no paid provider call has been made. Facebook publishing and paid subscriptions remain disabled. Do not treat this branch as production-ready until the remaining security, privacy, operations and product requirements are completed.
+
+
+## Latest verification snapshot — 15 December 2026
+
+Commit: 84663a4b75f1e2ab57f61506b650e7b5297706ec
+
+- GitHub Actions run 49580985979: all four jobs passed (API checks, web checks, PostgreSQL migration/RLS integration and local-stack smoke test).
+- API: 38 passed, 2 skipped; Ruff clean.
+- PostgreSQL migration/RLS integration: 40 passed, including migration idempotency and workspace isolation.
+- Web: lint/type checks and production build passed.
+- No live OpenAI request was made; provider calls remain mocked in CI.
+- The Vercel preview is a separate frontend deployment. It does not have a configured backend origin, production secrets or a live database.
