@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import date
 from typing import Literal
@@ -310,6 +311,7 @@ async def assess_content_item(
                 LEFT JOIN app.brand_profiles bp
                   ON bp.workspace_id = ci.workspace_id
                 WHERE ci.id = :content_item_id AND ci.workspace_id = :workspace_id
+                FOR SHARE OF ci
             """),
             {"content_item_id": content_item_id, "workspace_id": workspace_id},
         )
@@ -348,7 +350,7 @@ async def assess_content_item(
                 "content_item_id": content_item_id,
                 "content_version_id": row["current_version_id"],
                 "result": assessment["result"],
-                "findings": __import__("json").dumps(assessment, ensure_ascii=False),
+                "findings": json.dumps(assessment, ensure_ascii=False),
                 "summary": assessment["summary"],
             },
         )
