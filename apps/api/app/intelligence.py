@@ -20,7 +20,11 @@ class WatchSettingsRequest(BaseModel):
     workspace_id: UUID
     enabled: bool = False
     topics: list[str] = Field(default_factory=list, max_length=5)
-    regions: list[str] = Field(default_factory=lambda: ["global"], max_length=10)
+    regions: list[str] = Field(
+        default_factory=lambda: ["global"],
+        max_length=10,
+        description="Free-text search context terms; not guaranteed geographic filters.",
+    )
     languages: list[ResearchLanguage] = Field(
         default_factory=lambda: ["en", "si", "ta"], min_length=1, max_length=12
     )
