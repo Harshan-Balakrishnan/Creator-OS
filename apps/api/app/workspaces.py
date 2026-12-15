@@ -7,6 +7,7 @@ from sqlalchemy import text
 
 from app.auth import AuthenticatedUser, get_current_user, require_authenticated_csrf
 from app.db import engine, set_user_context
+from app.languages import LanguageCode
 
 router = APIRouter(prefix="/api/v1/workspaces", tags=["workspaces"])
 
@@ -14,7 +15,7 @@ router = APIRouter(prefix="/api/v1/workspaces", tags=["workspaces"])
 class CreateWorkspaceRequest(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     organisation_type: Literal["individual", "business", "agency"]
-    default_language: Literal["en", "si", "ta"] = "en"
+    default_language: LanguageCode = "en"
     timezone: str = Field(default="UTC", min_length=1, max_length=64)
 
 
