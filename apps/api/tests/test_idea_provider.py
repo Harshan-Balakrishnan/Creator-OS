@@ -103,6 +103,16 @@ def test_creator_idea_rejects_unexpected_fields_and_out_of_range_scores() -> Non
     with pytest.raises(ValueError):
         CreatorIdea.model_validate(payload)
 
+    payload = _idea_payload()
+    payload["perspective_tags"] = ["made_up_perspective"]
+    with pytest.raises(ValueError):
+        CreatorIdea.model_validate(payload)
+
+    payload = _idea_payload()
+    payload["perspective_tags"] = ["audience", "audience"]
+    with pytest.raises(ValueError):
+        CreatorIdea.model_validate(payload)
+
 
 @pytest.mark.asyncio
 async def test_openai_idea_request_uses_structured_output_and_disables_storage(monkeypatch) -> None:
