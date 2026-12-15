@@ -854,3 +854,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .research-coverage-columns { grid-template-columns: 1fr; }
   .research-coverage-panel { padding: 12px; }
 }
+
+.research-coverage-panel__actions { display: flex; align-items: center; gap: 8px; }
+.research-coverage-panel__actions button {
+  padding: 6px 9px; border: 1px solid #dfe5ef; border-radius: 8px;
+  color: #58617a; background: #fff; font-size: 9px; font-weight: 750; cursor: pointer;
+}
+@media (max-width: 520px) {
+  .research-coverage-panel__actions { align-items: flex-end; flex-direction: column; }
+}
