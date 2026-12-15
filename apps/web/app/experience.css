@@ -814,3 +814,43 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   color: #34394e; background: #fff; font: inherit; font-size: 11px;
 }
 .editorial-calendar-controls > span { color: #7a8092; font-size: 10px; }
+
+.research-coverage-panel {
+  margin: 16px 0; padding: 15px; border: 1px solid #e3e8f0; border-radius: 13px;
+  background: linear-gradient(145deg, #fbfcff, #f6f8fc);
+}
+.research-coverage-panel__heading {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.research-coverage-panel__heading > div { display: grid; gap: 4px; }
+.research-coverage-panel__heading strong { color: #3d4358; font-size: 12px; }
+.research-coverage-panel__heading > div span { color: #7b8193; font-size: 10px; }
+.research-coverage-stats {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-top: 13px;
+}
+.research-coverage-stats > div {
+  display: grid; gap: 4px; padding: 10px; border-radius: 9px; background: #fff;
+}
+.research-coverage-stats strong { color: #41475d; font-size: 17px; font-weight: 800; }
+.research-coverage-stats span { color: #7a8092; font-size: 9px; line-height: 1.4; }
+.research-coverage-columns {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 14px;
+}
+.research-coverage-columns > div { display: grid; align-content: start; gap: 6px; }
+.research-coverage-columns > div > strong { margin-bottom: 2px; color: #4b5268; font-size: 10px; }
+.research-coverage-columns > div > span {
+  display: flex; justify-content: space-between; gap: 10px; padding: 6px 8px;
+  border-radius: 7px; color: #6f7589; background: #fff; font-size: 10px;
+}
+.research-coverage-columns b { color: #505771; }
+.research-coverage-columns small { color: #8b91a1; font-size: 10px; }
+.research-provider-coverage { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.research-provider-coverage span {
+  padding: 5px 7px; border: 1px solid #e4e8f0; border-radius: 7px;
+  color: #72798d; background: #fff; font-size: 9px;
+}
+@media (max-width: 680px) {
+  .research-coverage-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .research-coverage-columns { grid-template-columns: 1fr; }
+  .research-coverage-panel { padding: 12px; }
+}
