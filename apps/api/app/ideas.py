@@ -656,7 +656,9 @@ async def convert_idea_to_brief(
         result = await connection.execute(
             text(
                 "SELECT title, concept, audience_value, why_it_fits, content_format, "
-                "target_platform, language, workflow_state "
+                "target_platform, language, workflow_state, audience_problem, unique_angle, "
+                "practical_takeaway, risks_and_caveats, regional_relevance, opportunity_type, "
+                "perspective_tags, hook, timing_reason, evidence_status, source_refs, expires_at "
                 "FROM app.creator_ideas WHERE id = :idea_id AND workspace_id = :workspace_id "
                 "FOR UPDATE"
             ),
@@ -667,13 +669,54 @@ async def convert_idea_to_brief(
             raise HTTPException(status_code=404, detail="Idea not found.")
         if idea["workflow_state"] not in ("suggested", "saved"):
             raise HTTPException(status_code=409, detail="This idea has already been used or dismissed.")
+        if idea["expires_at"] and idea["expires_at"] <= datetime.now(UTC) and idea["workflow_state"] == "suggested":
+            raise HTTPException(status_code=409, detail="This suggestion has expired. Generate updated ideas.")
+        evidence_result = await connection.execute(
+            text(
+                "SELECT e.id, e.title, e.article_url, e.source_domain, e.evidence_kind, "
+                "e.source_country, e.source_language, e.indexed_at "
+                "FROM app.intelligence_evidence e "
+                "JOIN jsonb_array_elements_text(CAST(:source_refs AS JSONB)) AS refs(value) "
+                "ON e.id::text = refs.value "
+                "WHERE e.workspace_id = :workspace_id LIMIT 8"
+            ),
+            {"source_refs": json.dumps(idea["source_refs"] or []), "workspace_id": workspace_id},
+        )
+        evidence = [
+            {
+                "id": str(row["id"]),
+                "title": row["title"],
+                "url": row["article_url"],
+                "domain": row["source_domain"],
+                "kind": row["evidence_kind"],
+                "source_country": row["source_country"],
+                "source_language": row["source_language"],
+                "indexed_at": row["indexed_at"].isoformat() if row["indexed_at"] else None,
+            }
+            for row in evidence_result.mappings().all()
+        ]
+        research_context = {
+            "origin_idea_id": str(idea_id),
+            "audience_problem": idea["audience_problem"],
+            "unique_angle": idea["unique_angle"],
+            "practical_takeaway": idea["practical_takeaway"],
+            "risks_and_caveats": idea["risks_and_caveats"],
+            "regional_relevance": idea["regional_relevance"],
+            "opportunity_type": idea["opportunity_type"],
+            "perspective_tags": idea["perspective_tags"] or [],
+            "suggested_hook": idea["hook"],
+            "timing_reason": idea["timing_reason"],
+            "evidence_status": idea["evidence_status"] if evidence else "no_attached_evidence",
+            "evidence": evidence,
+            "limitations": "Source metadata only; linked articles have not been independently verified. Recheck time-sensitive claims before publication.",
+        }
         topic = f"{idea['title']}\n\n{idea['concept']}"
         objective = idea["audience_value"] or idea["why_it_fits"]
         await connection.execute(
             text(
                 "INSERT INTO app.content_briefs "
-                "(id, workspace_id, created_by, objective, topic, content_format, target_platform, language) "
-                "VALUES (:id, :workspace_id, :created_by, :objective, :topic, :content_format, :target_platform, :language)"
+                "(id, workspace_id, created_by, objective, topic, content_format, target_platform, language, creative_direction) "
+                "VALUES (:id, :workspace_id, :created_by, :objective, :topic, :content_format, :target_platform, :language, CAST(:creative_direction AS JSONB))"
             ),
             {
                 "id": brief_id,
@@ -681,6 +724,7 @@ async def convert_idea_to_brief(
                 "created_by": user.id,
                 "objective": objective[:500],
                 "topic": topic[:2000],
+                "creative_direction": json.dumps({"research_context": research_context}, ensure_ascii=False),
                 "content_format": idea["content_format"],
                 "target_platform": idea["target_platform"],
                 "language": idea["language"],
