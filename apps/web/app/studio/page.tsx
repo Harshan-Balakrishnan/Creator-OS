@@ -350,6 +350,10 @@ export default function StudioPage() {
   const [savingBrand, setSavingBrand] = useState(false);
   const [brandMessage, setBrandMessage] = useState("");
   const [calendarItems, setCalendarItems] = useState<CalendarItem[]>([]);
+  const [calendarMonth, setCalendarMonth] = useState(() => {
+    const now = new Date();
+    return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
+  });
   const [calendarMessage, setCalendarMessage] = useState("");
   const [calendarBusyId, setCalendarBusyId] = useState<string | null>(null);
   const [qualityResults, setQualityResults] = useState<Record<string, QualityAssessment>>({});
@@ -434,12 +438,11 @@ export default function StudioPage() {
     return year + "-" + month + "-" + day;
   }
 
-  async function loadEditorialCalendar(workspaceId: string) {
+  async function loadEditorialCalendar(workspaceId: string, month = calendarMonth) {
     try {
-      const start = new Date();
-      start.setDate(start.getDate() - 7);
-      const end = new Date();
-      end.setDate(end.getDate() + 30);
+      const [year, monthNumber] = month.split("-").map(Number);
+      const start = new Date(year, monthNumber - 1, 1);
+      const end = new Date(year, monthNumber, 0);
       const result = await apiRequest<{ items: CalendarItem[] }>(
         "/editorial/calendar?workspace_id=" + workspaceId
           + "&start_date=" + localDateString(start)
@@ -1413,6 +1416,15 @@ export default function StudioPage() {
               <p className="brand-memory-intro">
                 Plan what to create and when. This is an editorial calendar only: it does not connect to social accounts, approve posts or publish anything.
               </p>
+              <div className="editorial-calendar-controls">
+                <label>Calendar month
+                  <input type="month" value={calendarMonth} onChange={(event) => {
+                    setCalendarMonth(event.target.value);
+                    if (selectedWorkspace && event.target.value) void loadEditorialCalendar(selectedWorkspace, event.target.value);
+                  }} />
+                </label>
+                <span>Showing this month and your undated backlog.</span>
+              </div>
               {calendarMessage && <p className="inline-message" role="status">{calendarMessage}</p>}
               {calendarItems.length === 0 ? (
                 <div className="idea-empty-state">
