@@ -1280,8 +1280,8 @@ export default function StudioPage() {
                 {watchCoverage ? (
                   <>
                     <div className="research-coverage-stats">
-                      <div><strong>{watchCoverage.country_coverage.length}</strong><span>countries/regions observed</span></div>
-                      <div><strong>{watchCoverage.language_coverage.length}</strong><span>source language labels</span></div>
+                      <div><strong>{watchCoverage.country_coverage.length}</strong><span>countries/regions shown</span></div>
+                      <div><strong>{watchCoverage.language_coverage.length}</strong><span>source language labels shown</span></div>
                       <div><strong>{watchCoverage.unknown_geography_records}</strong><span>records without geography</span></div>
                       <div><strong>{watchCoverage.unknown_language_records}</strong><span>records without language</span></div>
                     </div>
