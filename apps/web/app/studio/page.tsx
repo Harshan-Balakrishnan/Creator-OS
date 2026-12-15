@@ -67,6 +67,25 @@ type ContentItem = {
   created_at: string;
 };
 type IntelligenceSettings = { workspace_id: string; enabled: boolean; topics: string[]; regions: string[]; languages: ResearchLanguage[]; cadence_minutes: number; autonomy_mode: "manual" | "research"; max_items_per_day: number; next_check_at: string | null; last_checked_at: string | null; last_status: string; };
+type IntelligenceCoverage = {
+  total_records: number;
+  unknown_geography_records: number;
+  unknown_language_records: number;
+  provider_coverage: {
+    provider_key: string;
+    provider_name: string;
+    source_family: string;
+    records: number;
+    countries_observed: number;
+    languages_observed: number;
+    unknown_geography_records: number;
+    unknown_language_records: number;
+    latest_indexed_at: string | null;
+  }[];
+  country_coverage: { country: string; records: number }[];
+  language_coverage: { language: string; records: number }[];
+  coverage_note: string;
+};
 type IntelligenceEvidence = {
   id?: string;
   title: string;
@@ -344,6 +363,7 @@ export default function StudioPage() {
   const [watchCadence, setWatchCadence] = useState(360);
   const [watchAutonomy, setWatchAutonomy] = useState<"manual" | "research">("manual");
   const [watchItems, setWatchItems] = useState<IntelligenceItem[]>([]);
+  const [watchCoverage, setWatchCoverage] = useState<IntelligenceCoverage | null>(null);
   const [watchMessage, setWatchMessage] = useState("");
   const [watchBusy, setWatchBusy] = useState(false);
   const [brandLoading, setBrandLoading] = useState(false);
@@ -414,9 +434,10 @@ export default function StudioPage() {
 
   async function loadIntelligence(workspaceId: string) {
     try {
-      const [settingsResult, itemsResult] = await Promise.all([
+      const [settingsResult, itemsResult, coverageResult] = await Promise.all([
         apiRequest<{ settings: IntelligenceSettings | null }>(`/intelligence/settings?workspace_id=${workspaceId}`),
         apiRequest<{ items: IntelligenceItem[] }>(`/intelligence/items?workspace_id=${workspaceId}`),
+        apiRequest<IntelligenceCoverage>(`/intelligence/coverage?workspace_id=${workspaceId}`),
       ]);
       const saved = settingsResult.settings;
       setWatchSettings(saved);
@@ -426,6 +447,7 @@ export default function StudioPage() {
       setWatchCadence(saved?.cadence_minutes || 360);
       setWatchAutonomy(saved?.autonomy_mode || "manual");
       setWatchItems(itemsResult.items);
+      setWatchCoverage(coverageResult);
     } catch (err) {
       setWatchMessage(err instanceof Error ? err.message : "Global Intelligence settings could not be loaded.");
     }
@@ -700,6 +722,7 @@ export default function StudioPage() {
     setBrandAudienceRegions("");
     setCalendarItems([]);
     setQualityResults({});
+    setWatchCoverage(null);
     setSelectedWorkspace(workspaceId);
     const selected = workspaces.find((item) => item.id === workspaceId);
     if (selected) setLanguage(selected.default_language);
@@ -1249,6 +1272,36 @@ export default function StudioPage() {
                 <span className="step-pill">{watchSettings?.enabled ? "MONITORING ON" : "MONITORING OFF"}</span>
               </div>
               <p className="brand-memory-intro">Choose topics that matter to your audience. Creator OS checks multilingual news discovery, public social discussion samples and academic preprint metadata, then preserves source provenance. News indexing is not fact verification; social samples are not representative polls; preprints are not necessarily peer reviewed; and regional coverage is uneven. No system can monitor every source or conversation worldwide.</p>
+              <div className="research-coverage-panel">
+                <div className="research-coverage-panel__heading">
+                  <div><strong>Observed research coverage</strong><span>Workspace evidence footprint, not a claim of total global coverage</span></div>
+                  <span className="idea-score">{watchCoverage?.total_records ?? 0} records</span>
+                </div>
+                {watchCoverage ? (
+                  <>
+                    <div className="research-coverage-stats">
+                      <div><strong>{watchCoverage.country_coverage.length}</strong><span>countries/regions observed</span></div>
+                      <div><strong>{watchCoverage.language_coverage.length}</strong><span>source language labels</span></div>
+                      <div><strong>{watchCoverage.unknown_geography_records}</strong><span>records without geography</span></div>
+                      <div><strong>{watchCoverage.unknown_language_records}</strong><span>records without language</span></div>
+                    </div>
+                    <div className="research-coverage-columns">
+                      <div><strong>Top observed countries / regions</strong>
+                        {watchCoverage.country_coverage.length ? watchCoverage.country_coverage.slice(0, 8).map((item) => <span key={item.country}>{item.country} <b>{item.records}</b></span>) : <small>No country metadata yet.</small>}
+                      </div>
+                      <div><strong>Top source language labels</strong>
+                        {watchCoverage.language_coverage.length ? watchCoverage.language_coverage.slice(0, 8).map((item) => <span key={item.language}>{item.language} <b>{item.records}</b></span>) : <small>No language metadata yet.</small>}
+                      </div>
+                    </div>
+                    <div className="research-provider-coverage">
+                      {watchCoverage.provider_coverage.map((item) => (
+                        <span key={item.provider_key}>{item.provider_name}: {item.records} · {item.countries_observed} countries · {item.languages_observed} languages</span>
+                      ))}
+                    </div>
+                    <p className="field-hint">{watchCoverage.coverage_note}</p>
+                  </>
+                ) : <p className="field-hint">Loading observed coverage metadata…</p>}
+              </div>
               <div className="form-stack">
                 <label>Topics (comma separated, up to 5)
                   <input value={watchTopics} onChange={(event) => setWatchTopics(event.target.value)} placeholder="Artificial intelligence, small business, education" maxLength={500} />
