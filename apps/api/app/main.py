@@ -11,6 +11,7 @@ from app.config import get_settings
 from app.content import router as content_router
 from app.db import engine
 from app.ideas import router as ideas_router
+from app.editorial import router as editorial_router
 from app.intelligence import router as intelligence_router
 from app.workspaces import router as workspaces_router
 
@@ -48,6 +49,7 @@ app.include_router(content_router)
 app.include_router(brand_profiles_router)
 app.include_router(intelligence_router)
 app.include_router(ideas_router)
+app.include_router(editorial_router)
 
 
 @app.get("/health/live", tags=["health"])
