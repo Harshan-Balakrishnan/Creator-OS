@@ -35,6 +35,11 @@ The long-term loop is:
 | Later | Visual planning, media library, multi-platform scheduling, analytics, Link in Bio and AI idea support | Creator OS needs stronger strategy and regional context, not merely a visual calendar. |
 | Metricool | Cross-platform analytics, reporting and competitor benchmarking | Long-term Creator OS must close the loop from its recommendations to measured results. |
 | Planable | Draft collaboration, comments, version history, client approvals, role permissions and audit trails | Agency workflows need review rights, immutable approval targets and clear client boundaries. |
+| Hootsuite | Publishing, unified inbox, social listening, sentiment, competitor monitoring and analytics | Broad listening and publishing already exist at enterprise scale; Creator OS must be more transparent and profile-specific rather than claiming the largest data coverage. Hootsuite's coverage and sentiment figures are vendor claims, not independently verified here. |
+| Canva | Design-first creation, a content planner and scheduling across supported social channels | Creator OS should connect ideation and strategy to design tools rather than attempt to replace a full design editor. |
+| Kajabi | Courses, coaching, communities, memberships, websites, email marketing, payments and analytics | Specialist monetisation and product-delivery platforms are mature; Creator OS should help creators decide what to make and route them into these systems. |
+| Patreon | Paid memberships, one-time purchases, community and member analytics | Audience monetisation is not only social reach. Support creator-owned relationships and offer integrations instead of recreating a membership platform. |
+| beehiiv | Newsletters, podcasts, websites, communities, digital products, subscriptions, advertising and audience analytics | Creator OS should treat email and owned audiences as part of a creator's channel mix, not only social networks. |
 | Native platform tools | First-party publishing, insights, creator settings, native formats, audience controls | Native data and controls remain authoritative; Creator OS should complement, not pretend to replace them. |
 
 **Strategic conclusion:** scheduling, AI captions, calendars and approval workflows are table stakes. Creator OS should differentiate through a profile-aware opportunity engine, transparent evidence, market localisation, multi-perspective reasoning and a measurable learning loop.
@@ -373,6 +378,11 @@ Do not call Creator OS production-ready until the backend and workers are deploy
 - Later Social feature overview: https://help.later.com/en/articles/14682433
 - Metricool analytics overview: https://metricool.com/social-media-analytics-with-metricool/
 - Planable approval workflows: https://help.planable.io/hc/en-us/articles/21715462785180-Approvals-and-Approval-Workflows
+- Hootsuite social listening and publishing platform: https://www.hootsuite.com/platform
+- Canva Content Planner: https://www.canva.com/help/content-planner/
+- Kajabi creator products and monetisation: https://help.kajabi.com/en/articles/17175748-what-is-kajabi
+- Patreon creator memberships and commerce: https://support.patreon.com/hc/en-us/articles/204606315-What-is-Patreon
+- beehiiv creator publishing and monetisation: https://www.beehiiv.com/
 
 ### Market context
 - Paris Creator Week / BNP Paribas / Influential, Creator Economy Report 2026 (sponsored report; estimates and modelled market figures): https://cdn-group.bnpparibas.com/uploads/file/creator_economy_report_2026_by_paris_creator_week_1.pdf
