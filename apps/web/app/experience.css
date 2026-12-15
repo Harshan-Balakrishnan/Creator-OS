@@ -803,3 +803,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .editorial-calendar-item__footer .button { width: 100%; }
   .quality-check-panel > button { width: 100%; }
 }
+
+.editorial-calendar-controls {
+  display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  margin: 14px 0; padding: 12px; border: 1px solid #e7eaf2; border-radius: 10px; background: #fafbfe;
+}
+.editorial-calendar-controls label { display: grid; gap: 6px; min-width: 180px; color: #535a70; font-size: 10px; font-weight: 750; }
+.editorial-calendar-controls input {
+  min-height: 39px; padding: 7px 10px; border: 1px solid #e0e4ed; border-radius: 8px;
+  color: #34394e; background: #fff; font: inherit; font-size: 11px;
+}
+.editorial-calendar-controls > span { color: #7a8092; font-size: 10px; }
