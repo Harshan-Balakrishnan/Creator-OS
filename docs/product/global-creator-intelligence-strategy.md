@@ -218,7 +218,7 @@ A planned date must never silently create publication approval.
 
 ### 4.4 Pre-publish quality checks
 
-The first quality check is deliberately advisory and deterministic. It can identify missing structure, a missing script, missing audience context, duplicate hashtags and obvious numeric or strong claims requiring review.
+The first quality check is deliberately advisory and deterministic. It can identify missing structure, a missing script or call to action, missing audience context, duplicate hashtags and obvious numeric or strong claims. It also explicitly flags media rights and current platform policy for human review.
 
 It cannot currently:
 - Verify that a statement is true.
