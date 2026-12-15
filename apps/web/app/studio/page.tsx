@@ -1275,7 +1275,10 @@ export default function StudioPage() {
               <div className="research-coverage-panel">
                 <div className="research-coverage-panel__heading">
                   <div><strong>Observed research coverage</strong><span>Workspace evidence footprint, not a claim of total global coverage</span></div>
-                  <span className="idea-score">{watchCoverage?.total_records ?? 0} records</span>
+                  <div className="research-coverage-panel__actions">
+                    <span className="idea-score">{watchCoverage?.total_records ?? 0} records</span>
+                    <button type="button" onClick={() => selectedWorkspace && void loadIntelligence(selectedWorkspace)}>Refresh coverage</button>
+                  </div>
                 </div>
                 {watchCoverage ? (
                   <>
