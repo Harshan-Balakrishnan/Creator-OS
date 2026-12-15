@@ -30,6 +30,39 @@ def _normalise(value: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", value.casefold()).split())
 
 
+def _summarise_evidence(
+    referenced_evidence: list[dict], opportunity_type: str
+) -> tuple[str, dict[str, int]]:
+    family_counts = dict(Counter(
+        evidence.get("source_family") or "unknown"
+        for evidence in referenced_evidence
+    ))
+    evidence_kinds = {evidence.get("evidence_kind") for evidence in referenced_evidence}
+    families = set(family_counts)
+    if not referenced_evidence:
+        status = (
+            "evergreen"
+            if opportunity_type in {"evergreen", "educational", "seasonal", "community_question"}
+            else "limited"
+        )
+    elif len(families) > 1:
+        status = "mixed"
+    elif "social" in families or "social_aggregate" in evidence_kinds:
+        status = "social_signal"
+    elif "academic" in families or "research_preprint" in evidence_kinds:
+        status = "preprint"
+    elif "official_data" in families or "official_data" in evidence_kinds:
+        status = "official_data"
+    else:
+        distinct_news_domains = {
+            evidence.get("domain")
+            for evidence in referenced_evidence
+            if evidence.get("evidence_kind") == "news_article" and evidence.get("domain")
+        }
+        status = "multi_source" if len(distinct_news_domains) >= 2 else "single_source"
+    return status, family_counts
+
+
 def _idea_payload(row) -> dict:
     return {
         "id": str(row["id"]),
@@ -422,33 +455,9 @@ async def generate_personalised_ideas(
         seen_titles.add(normalised_title)
         source_refs = [ref for ref in idea.source_refs if ref in valid_source_ids][:8]
         referenced_evidence = [evidence_by_id[ref] for ref in source_refs]
-        family_counts = dict(Counter(
-            evidence.get("source_family") or "unknown"
-            for evidence in referenced_evidence
-        ))
-        evidence_kinds = {evidence.get("evidence_kind") for evidence in referenced_evidence}
-        families = set(family_counts)
-        if not referenced_evidence:
-            evidence_status = (
-                "evergreen"
-                if idea.opportunity_type in {"evergreen", "educational", "seasonal", "community_question"}
-                else "limited"
-            )
-        elif len(families) > 1:
-            evidence_status = "mixed"
-        elif "social" in families or "social_aggregate" in evidence_kinds:
-            evidence_status = "social_signal"
-        elif "academic" in families or "research_preprint" in evidence_kinds:
-            evidence_status = "preprint"
-        elif "official_data" in families or "official_data" in evidence_kinds:
-            evidence_status = "official_data"
-        else:
-            distinct_news_domains = {
-                evidence.get("domain")
-                for evidence in referenced_evidence
-                if evidence.get("evidence_kind") == "news_article"
-            }
-            evidence_status = "multi_source" if len(distinct_news_domains) >= 2 else "single_source"
+        evidence_status, family_counts = _summarise_evidence(
+            referenced_evidence, idea.opportunity_type
+        )
         priority_score = round(
             idea.relevance_score * 0.55
             + idea.freshness_score * 0.20
