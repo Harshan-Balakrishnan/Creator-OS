@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from app.auth import AuthenticatedUser, get_current_user, require_authenticated_csrf
 from app.db import engine, set_user_context
+from app.languages import LanguageCode
 
 router = APIRouter(prefix="/api/v1/workspaces", tags=["brand memory"])
 
@@ -19,9 +20,10 @@ class BrandProfileRequest(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     tone_of_voice: dict[str, str] = Field(default_factory=dict)
     visual_identity: dict[str, str] = Field(default_factory=dict)
-    preferred_languages: list[Literal["en", "si", "ta"]] = Field(
-        default_factory=lambda: ["en"], min_length=1, max_length=3
+    preferred_languages: list[LanguageCode] = Field(
+        default_factory=lambda: ["en"], min_length=1, max_length=12
     )
+    audience_regions: list[str] = Field(default_factory=list, max_length=8)
 
     niche: str = Field(default="", max_length=300)
     target_audience: str = Field(default="", max_length=1200)
@@ -51,6 +53,16 @@ class BrandProfileRequest(BaseModel):
         if len(set(value)) != len(value):
             raise ValueError("Preferred languages must not contain duplicates.")
         return value
+
+    @field_validator("audience_regions")
+    @classmethod
+    def clean_audience_regions(cls, value: list[str]) -> list[str]:
+        cleaned = [item.strip() for item in value if item.strip()]
+        if any(len(item) > 80 for item in cleaned):
+            raise ValueError("Audience regions must be at most 80 characters.")
+        if len({item.casefold() for item in cleaned}) != len(cleaned):
+            raise ValueError("Audience regions must be unique.")
+        return cleaned
 
     @field_validator("niche", "target_audience")
     @classmethod
@@ -83,6 +95,7 @@ def _profile_payload(row) -> dict:
         "tone_of_voice": row["tone_of_voice"],
         "visual_identity": row["visual_identity"],
         "preferred_languages": row["preferred_languages"],
+        "audience_regions": row["audience_regions"],
         "niche": row["niche"],
         "target_audience": row["target_audience"],
         "creator_goals": row["creator_goals"],
@@ -115,7 +128,7 @@ async def get_brand_profile(
         result = await connection.execute(
             text(
                 "SELECT id, brand_name, description, tone_of_voice, visual_identity, "
-                "preferred_languages, niche, target_audience, creator_goals, preferred_platforms, "
+                "preferred_languages, audience_regions, niche, target_audience, creator_goals, preferred_platforms, "
                 "content_pillars, preferred_formats, avoid_topics, created_at, updated_at "
                 "FROM app.brand_profiles WHERE workspace_id = :workspace_id"
             ),
@@ -138,10 +151,10 @@ async def save_brand_profile(
         result = await connection.execute(
             text(
                 "INSERT INTO app.brand_profiles "
-                "(workspace_id, brand_name, description, tone_of_voice, visual_identity, preferred_languages, "
+                "(workspace_id, brand_name, description, tone_of_voice, visual_identity, preferred_languages, audience_regions, "
                 "niche, target_audience, creator_goals, preferred_platforms, content_pillars, preferred_formats, avoid_topics) "
                 "VALUES (:workspace_id, :brand_name, :description, CAST(:tone_of_voice AS JSONB), "
-                "CAST(:visual_identity AS JSONB), CAST(:preferred_languages AS JSONB), "
+                "CAST(:visual_identity AS JSONB), CAST(:preferred_languages AS JSONB), CAST(:audience_regions AS JSONB), "
                 ":niche, :target_audience, CAST(:creator_goals AS JSONB), CAST(:preferred_platforms AS JSONB), "
                 "CAST(:content_pillars AS JSONB), CAST(:preferred_formats AS JSONB), CAST(:avoid_topics AS JSONB)) "
                 "ON CONFLICT (workspace_id) DO UPDATE SET "
@@ -149,13 +162,13 @@ async def save_brand_profile(
                 "description = EXCLUDED.description, "
                 "tone_of_voice = EXCLUDED.tone_of_voice, "
                 "visual_identity = EXCLUDED.visual_identity, "
-                "preferred_languages = EXCLUDED.preferred_languages, "
+                "preferred_languages = EXCLUDED.preferred_languages, audience_regions = EXCLUDED.audience_regions, "
                 "niche = EXCLUDED.niche, target_audience = EXCLUDED.target_audience, "
                 "creator_goals = EXCLUDED.creator_goals, preferred_platforms = EXCLUDED.preferred_platforms, "
                 "content_pillars = EXCLUDED.content_pillars, preferred_formats = EXCLUDED.preferred_formats, "
                 "avoid_topics = EXCLUDED.avoid_topics, updated_at = now() "
                 "RETURNING id, brand_name, description, tone_of_voice, visual_identity, "
-                "preferred_languages, niche, target_audience, creator_goals, preferred_platforms, "
+                "preferred_languages, audience_regions, niche, target_audience, creator_goals, preferred_platforms, "
                 "content_pillars, preferred_formats, avoid_topics, created_at, updated_at"
             ),
             {
@@ -165,6 +178,7 @@ async def save_brand_profile(
                 "tone_of_voice": json.dumps(payload.tone_of_voice),
                 "visual_identity": json.dumps(payload.visual_identity),
                 "preferred_languages": json.dumps(payload.preferred_languages),
+                "audience_regions": json.dumps(payload.audience_regions, ensure_ascii=False),
                 "niche": payload.niche,
                 "target_audience": payload.target_audience,
                 "creator_goals": json.dumps(payload.creator_goals, ensure_ascii=False),
