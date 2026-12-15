@@ -414,6 +414,12 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert watch_items.status_code == 200
         assert watch_items.json()["items"] == []
 
+        watch_coverage = client.get(f"/api/v1/intelligence/coverage?workspace_id={workspace_id}")
+        assert watch_coverage.status_code == 200
+        assert watch_coverage.json()["total_records"] == 0
+        assert watch_coverage.json()["country_coverage"] == []
+        assert "not proof of exhaustive worldwide coverage" in watch_coverage.json()["coverage_note"]
+
         logout_response = client.post(
             "/api/v1/auth/logout",
             headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
