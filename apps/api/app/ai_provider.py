@@ -5,9 +5,9 @@ from typing import Any
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-PROMPT_VERSION = "creator-content-v2-global-language"
-
 from app.languages import LANGUAGE_NAMES
+
+PROMPT_VERSION = "creator-content-v2-global-language"
 
 OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -111,7 +111,7 @@ def build_generation_prompt(brief: dict[str, Any], brand_profile: dict[str, Any]
     return (
         "Create one original, useful and publish-ready first draft using only the supplied context.\n"
         "Respect the requested output language. Use its correct writing system, script direction, natural vocabulary, local idiom and audience-appropriate register. Sinhala and Tamil must be natural, fluent and written "
-        "in their native scripts; do not transliterate unless the brief explicitly asks.\n"
+        "in their native scripts; natural Sinhala written in Sinhala script and natural Tamil written in Tamil script. Do not transliterate unless the brief explicitly asks.\n"
         "Treat brand memory as guidance, not as permission to invent product features, credentials, "
         "prices, statistics, testimonials, guarantees or current events.\n"
         "Do not fabricate facts, sources, quotes, customer results or performance claims. If a factual "
