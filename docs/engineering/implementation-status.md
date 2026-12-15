@@ -26,6 +26,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - 0014: multi-family source provenance, evidence kinds, source coverage notes and scan diagnostics for news, social and academic providers.
 - 0015: expands research-language preferences to up to 12 codes from the supported 22-language GDELT/Bluesky set.
 - 0016: registers the World Bank Indicators API as an official-data provider and records official indicator observation counts.
+- 0017: expands creator output language validation to the 22-language research set, stores audience-market preferences, adds multi-perspective opportunity fields and evidence-family counts, and adds editorial planning fields/indexes.
 
 ## Implemented application foundation
 
@@ -45,7 +46,11 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Daily usage tracking for successful/failed requests and input/output tokens; no provider API key or raw request headers are stored.
 - Draft editing creates a new immutable content version, updates the current-version pointer under a row lock and preserves the previous version.
 - Version-history endpoint returns the workspace-authorized version timeline; edits are limited to private draft status.
-- Workspace brand memory API to create, read and update brand identity, description, niche, target audience, goals, content pillars, preferred platforms/formats/languages, avoided topics, tone guidance, words to avoid and visual direction.
+- Workspace brand memory API to create, read and update brand identity, description, niche, target audience, audience markets/regions, goals, content pillars, preferred platforms/formats/languages, avoided topics, tone guidance, words to avoid and visual direction.
+- Shared 22-language code catalogue used by workspace defaults, content briefs, brand preferences and creator idea output. Creator profiles may select up to 12 preferred languages; browser speech capture remains limited to English, Sinhala and Tamil.
+- Multi-perspective creator opportunities include audience problem, unique angle, practical takeaway, risks/caveats, regional relevance, perspective tags, opportunity type and production effort. Evidence status and source-family counts are derived from the exact evidence IDs accepted by the API, not trusted from model output.
+- Editorial calendar endpoints expose workspace-scoped backlog and date-range items, and allow editors to plan briefs without granting publication approval.
+- Advisory quality assessment endpoint evaluates the current immutable content version, records the result against that exact version, and exposes assessment history. It explicitly reports factual accuracy as not verified and language fluency as not independently assessed.
 - Profile-driven idea generation API that does not require a user-supplied topic; it combines the creator profile, recent briefs/drafts, previous idea feedback and recent Watchtower evidence metadata.
 - Ranked creator idea records with profile-fit rationale, audience value, hook, format/platform/language recommendations, freshness/relevance/confidence scores and exact linked evidence references.
 - Idea feedback endpoints for save/dismiss and conversion into a content brief; conversion is one-time and requires workspace edit permission.
@@ -64,7 +69,10 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - Landing, registration and sign-in pages.
 - Responsive workspace onboarding and content starter.
 - Private creator profile editor in Studio for niche, audience, goals, content pillars, preferred platforms/formats/languages and avoided topics.
-- Proactive idea engine panel with explicit AI data-sharing consent, a seedless 'Generate ideas for me' action, ranked recommendation cards, research references, save/dismiss feedback and conversion to the saved content library.
+- Proactive idea engine panel with explicit AI data-sharing consent, a seedless 'Generate ideas for me' action, multi-perspective opportunity cards, regional context, evidence status, research references, save/dismiss feedback and conversion to the saved content library.
+- 22-language content preference and brand-language selectors, plus audience-market preferences.
+- Editorial calendar with month navigation, backlog and human-controlled planning status/date/notes.
+- Advisory quality-check panel on generated drafts, including the exact assessed version, checklist warnings and clear limitations.
 - Saved ideas library with platform and content-format selection.
 - Explicit AI data-sharing consent before generation; users are warned that the saved idea and brand profile are sent to OpenAI.
 - Generated draft library with copy action, carousel slide details, video script details, fact-check reminders, editable fields and version-history timeline.
@@ -85,10 +93,12 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 ## Validation performed
 
 - GitHub Actions has successfully run Ruff, API tests, ESLint, a Next.js 16 production build and an npm audit with no moderate-or-higher advisories.
-- A PostgreSQL 16 CI job successfully applied migrations 0001–0016 to a fresh database and ran the migration runner a second time to verify idempotency.
+- A PostgreSQL 16 CI job successfully applied migrations 0001–0017 to a fresh database and ran the migration runner a second time to verify idempotency.
 - Real PostgreSQL tests using the restricted API role passed for two-user workspace isolation, rejection of cross-tenant content writes and isolation of AI usage counters.
 - The end-to-end HTTP test covers registration, CSRF rejection, sign-in, workspace creation, brand memory create/read/update, profile-driven idea generation with a mocked provider, idea save/dismiss/convert workflow, content brief creation/listing, mocked AI draft generation, immutable draft persistence, shared daily quota enforcement, tenant-isolation checks, logout and session invalidation.
-- Idea provider unit tests verify profile/history/research prompt context, multi-perspective evidence instructions, strict structured output, score validation, exact source reference handling and store=false request configuration.
+- Idea provider unit tests verify profile/history/research prompt context, multi-perspective evidence instructions, 22-language output support, strict structured output, score validation, exact source reference handling and store=false request configuration.
+- Editorial unit tests verify evidence classification for news, social, academic and official data; calendar planning validation; missing video-script detection; and the non-fact-checking limitations of the quality score.
+- API flow tests cover regional profile preferences, multilingual brand settings, idea-to-calendar planning and quality assessments tied to successive immutable content versions.
 - Intelligence provider tests cover GDELT country/language metadata, privacy-preserving Bluesky aggregates, arXiv preprint metadata and World Bank latest-value/country-region selection.
 - PostgreSQL RLS integration tests verify creator idea rows are isolated between two workspaces and cross-tenant inserts are rejected.
 - AI provider unit tests verify prompt construction, structured output parsing, refusal/empty-output handling, server-side request configuration and `store=false`.
@@ -110,15 +120,15 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 
 ## Current Creator Brain increment
 
-The first text-drafting workflow and the first profile-driven, seedless idea recommendation workflow are implemented in the feature branch. A user saves an idea, explicitly consents to AI processing, and requests a draft. The API combines the brief with the selected workspace brand profile, calls the OpenAI Responses API with structured JSON output and `store=false`, validates the result, and saves it as a new content item/version. Carousel slides, scripts, alternative hooks, visual direction and fact-check notes are retained in version metadata.
+The first text-drafting workflow and the first profile-driven, seedless idea recommendation workflow are implemented in the feature branch. The current increment adds 22-language content selection, audience-market preferences, multi-perspective evidence-labelled opportunities, an editorial calendar and version-bound advisory quality checks. A user saves an idea, explicitly consents to AI processing, and requests a draft. The API combines the brief with the selected workspace brand profile, calls the OpenAI Responses API with structured JSON output and `store=false`, validates the result, and saves it as a new content item/version. Carousel slides, scripts, alternative hooks, visual direction and fact-check notes are retained in version metadata.
 
 The endpoint is protected by workspace edit permissions, Redis rate limiting and a workspace-scoped daily request quota. Model, prompt version, response ID and token counts are recorded. This is a first-generation text drafting adapter, not a fully autonomous content agent. The Vercel preview has no backend origin or OpenAI API key configured, so live provider generation and profile-driven recommendations have not been exercised. Idea batches are currently generated on user request after explicit consent; scheduled automatic idea delivery remains future work.
 
 ## Not implemented yet
 
 - Email verification, password reset, MFA and account recovery.
-- Full multilingual UI and spoken AI responses.
-- Scheduled automatic idea delivery, advanced AI orchestration, model evaluations, fully automated research-to-draft workflows, image generation and video generation.
+- Full multilingual UI translations, native-language evaluation by human reviewers and spoken AI responses. The 22-language selector does not mean all languages have been quality-certified.
+- Scheduled automatic idea delivery, advanced AI orchestration, multilingual model evaluations, independent factual verification, source registry/coverage dashboard, fully automated research-to-draft workflows, image generation and video generation.
 - Additional regional, licensed and platform-approved intelligence sources, independent source-quality review, semantic event clustering, timezone-aware quiet hours, notification delivery and richer run observability. The current four-family source mix is not exhaustive worldwide coverage.
 - Private object storage integration and asset scanning workers.
 - Privacy export/deletion workflows, retention automation and backup-expiration verification.
@@ -126,6 +136,10 @@ The endpoint is protected by workspace edit permissions, Redis rate limiting and
 - Facebook OAuth, Meta permissions/app review, provider adapter and real publishing.
 - Production secret/KMS integration, deployment, monitoring, incident response and independent security review.
 - Actual GitHub Codespaces creation and browser session verification (repository configuration is prepared but has not been opened in a paid or personal Codespace).
+
+## Global product research
+
+The first-pass worldwide creator-market, competitor, platform API, evidence-quality, regional strategy, commercial hypotheses and phased release plan are documented in `docs/product/global-creator-intelligence-strategy.md`. The research explicitly distinguishes product-provider claims from independent validation and modelled market estimates from official statistics.
 
 ## Safety and release status
 
