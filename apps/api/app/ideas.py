@@ -1,5 +1,6 @@
 import json
 import re
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID, uuid4
@@ -38,6 +39,16 @@ def _idea_payload(row) -> dict:
         "concept": row["concept"],
         "why_it_fits": row["why_it_fits"],
         "audience_value": row["audience_value"],
+        "audience_problem": row["audience_problem"],
+        "unique_angle": row["unique_angle"],
+        "practical_takeaway": row["practical_takeaway"],
+        "risks_and_caveats": row["risks_and_caveats"],
+        "regional_relevance": row["regional_relevance"],
+        "opportunity_type": row["opportunity_type"],
+        "perspective_tags": row["perspective_tags"] or [],
+        "content_effort": row["content_effort"],
+        "evidence_status": row["evidence_status"],
+        "source_family_counts": row["source_family_counts"] or {},
         "content_format": row["content_format"],
         "target_platform": row["target_platform"],
         "language": row["language"],
@@ -82,7 +93,7 @@ async def _load_generation_context(connection, workspace_id: UUID) -> tuple[dict
 
     profile_result = await connection.execute(
         text(
-            "SELECT brand_name, description, tone_of_voice, visual_identity, preferred_languages, "
+            "SELECT brand_name, description, tone_of_voice, visual_identity, preferred_languages, audience_regions, "
             "niche, target_audience, creator_goals, preferred_platforms, content_pillars, "
             "preferred_formats, avoid_topics FROM app.brand_profiles "
             "WHERE workspace_id = :workspace_id"
@@ -102,6 +113,7 @@ async def _load_generation_context(connection, workspace_id: UUID) -> tuple[dict
         "tone_of_voice": profile_row["tone_of_voice"] or {},
         "visual_identity": profile_row["visual_identity"] or {},
         "preferred_languages": profile_row["preferred_languages"] or [workspace_row["default_language"]],
+        "audience_regions": profile_row["audience_regions"] or [],
         "niche": profile_row["niche"],
         "target_audience": profile_row["target_audience"],
         "creator_goals": profile_row["creator_goals"] or [],
@@ -388,11 +400,12 @@ async def generate_personalised_ideas(
     allowed_platforms = set(profile["preferred_platforms"])
     allowed_formats = set(profile["preferred_formats"])
     allowed_languages = set(profile["preferred_languages"])
-    valid_source_ids = {
-        evidence["evidence_id"]
+    evidence_by_id = {
+        evidence["evidence_id"]: evidence
         for item in research
         for evidence in item["evidence"]
     }
+    valid_source_ids = set(evidence_by_id)
     seen_titles: set[str] = set()
     previous_titles = {_normalise(item["title"]) for item in previous_ideas}
     usable_ideas = []
@@ -408,6 +421,34 @@ async def generate_personalised_ideas(
             continue
         seen_titles.add(normalised_title)
         source_refs = [ref for ref in idea.source_refs if ref in valid_source_ids][:8]
+        referenced_evidence = [evidence_by_id[ref] for ref in source_refs]
+        family_counts = dict(Counter(
+            evidence.get("source_family") or "unknown"
+            for evidence in referenced_evidence
+        ))
+        evidence_kinds = {evidence.get("evidence_kind") for evidence in referenced_evidence}
+        families = set(family_counts)
+        if not referenced_evidence:
+            evidence_status = (
+                "evergreen"
+                if idea.opportunity_type in {"evergreen", "educational", "seasonal", "community_question"}
+                else "limited"
+            )
+        elif len(families) > 1:
+            evidence_status = "mixed"
+        elif "social" in families or "social_aggregate" in evidence_kinds:
+            evidence_status = "social_signal"
+        elif "academic" in families or "research_preprint" in evidence_kinds:
+            evidence_status = "preprint"
+        elif "official_data" in families or "official_data" in evidence_kinds:
+            evidence_status = "official_data"
+        else:
+            distinct_news_domains = {
+                evidence.get("domain")
+                for evidence in referenced_evidence
+                if evidence.get("evidence_kind") == "news_article"
+            }
+            evidence_status = "multi_source" if len(distinct_news_domains) >= 2 else "single_source"
         priority_score = round(
             idea.relevance_score * 0.55
             + idea.freshness_score * 0.20
@@ -417,6 +458,8 @@ async def generate_personalised_ideas(
             {
                 "idea": idea,
                 "source_refs": source_refs,
+                "source_family_counts": family_counts,
+                "evidence_status": evidence_status,
                 "priority_score": priority_score,
             }
         )
@@ -460,13 +503,18 @@ async def generate_personalised_ideas(
                 text(
                     "INSERT INTO app.creator_ideas "
                     "(id, workspace_id, created_by, generation_batch_id, batch_rank, title, concept, "
-                    "why_it_fits, audience_value, content_format, target_platform, language, hook, "
-                    "timing_reason, source_refs, relevance_score, freshness_score, confidence_score, "
+                    "why_it_fits, audience_value, audience_problem, unique_angle, practical_takeaway, "
+                    "risks_and_caveats, regional_relevance, opportunity_type, perspective_tags, content_effort, "
+                    "content_format, target_platform, language, hook, timing_reason, source_refs, "
+                    "evidence_status, source_family_counts, relevance_score, freshness_score, confidence_score, "
                     "priority_score, workflow_state, metadata, generated_at, expires_at) "
                     "VALUES (:id, :workspace_id, :created_by, :batch_id, :rank, :title, :concept, "
-                    ":why_it_fits, :audience_value, :content_format, :target_platform, :language, :hook, "
-                    ":timing_reason, CAST(:source_refs AS JSONB), :relevance, :freshness, :confidence, "
-                    ":priority, 'suggested', CAST(:metadata AS JSONB), :generated_at, :expires_at)"
+                    ":why_it_fits, :audience_value, :audience_problem, :unique_angle, :practical_takeaway, "
+                    ":risks_and_caveats, :regional_relevance, :opportunity_type, CAST(:perspective_tags AS JSONB), "
+                    ":content_effort, :content_format, :target_platform, :language, :hook, :timing_reason, "
+                    "CAST(:source_refs AS JSONB), :evidence_status, CAST(:source_family_counts AS JSONB), "
+                    ":relevance, :freshness, :confidence, :priority, 'suggested', CAST(:metadata AS JSONB), "
+                    ":generated_at, :expires_at)"
                 ),
                 {
                     "id": idea_id,
@@ -478,12 +526,22 @@ async def generate_personalised_ideas(
                     "concept": idea.concept,
                     "why_it_fits": idea.why_it_fits,
                     "audience_value": idea.audience_value,
+                    "audience_problem": idea.audience_problem,
+                    "unique_angle": idea.unique_angle,
+                    "practical_takeaway": idea.practical_takeaway,
+                    "risks_and_caveats": idea.risks_and_caveats,
+                    "regional_relevance": idea.regional_relevance,
+                    "opportunity_type": idea.opportunity_type,
+                    "perspective_tags": json.dumps(idea.perspective_tags, ensure_ascii=False),
+                    "content_effort": idea.content_effort,
                     "content_format": idea.content_format,
                     "target_platform": idea.target_platform,
                     "language": idea.language,
                     "hook": idea.hook,
                     "timing_reason": idea.timing_reason,
                     "source_refs": json.dumps(entry["source_refs"]),
+                    "evidence_status": entry["evidence_status"],
+                    "source_family_counts": json.dumps(entry["source_family_counts"]),
                     "relevance": idea.relevance_score,
                     "freshness": idea.freshness_score,
                     "confidence": idea.confidence_score,
@@ -501,12 +559,22 @@ async def generate_personalised_ideas(
                     "concept": idea.concept,
                     "why_it_fits": idea.why_it_fits,
                     "audience_value": idea.audience_value,
+                    "audience_problem": idea.audience_problem,
+                    "unique_angle": idea.unique_angle,
+                    "practical_takeaway": idea.practical_takeaway,
+                    "risks_and_caveats": idea.risks_and_caveats,
+                    "regional_relevance": idea.regional_relevance,
+                    "opportunity_type": idea.opportunity_type,
+                    "perspective_tags": idea.perspective_tags,
+                    "content_effort": idea.content_effort,
                     "content_format": idea.content_format,
                     "target_platform": idea.target_platform,
                     "language": idea.language,
                     "hook": idea.hook,
                     "timing_reason": idea.timing_reason,
                     "source_refs": entry["source_refs"],
+                    "source_family_counts": entry["source_family_counts"],
+                    "evidence_status": entry["evidence_status"],
                     "relevance_score": idea.relevance_score,
                     "freshness_score": idea.freshness_score,
                     "confidence_score": idea.confidence_score,
