@@ -23,7 +23,7 @@ class WatchSettingsRequest(BaseModel):
     regions: list[str] = Field(
         default_factory=lambda: ["global"],
         max_length=10,
-        description="Free-text search context terms; not guaranteed geographic filters.",
+        description="Country names filter GDELT publisher country; broad regions are context terms only. This does not locate story events and other sources may not support geography.",
     )
     languages: list[ResearchLanguage] = Field(
         default_factory=lambda: ["en", "si", "ta"], min_length=1, max_length=12
