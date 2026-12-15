@@ -6,6 +6,7 @@ from app.idea_provider import (
     AIIdeaGenerationResult,
     CreatorIdea,
     GeneratedIdeas,
+    LANGUAGES,
     build_idea_prompt,
     generate_creator_ideas,
 )
@@ -17,6 +18,14 @@ def _idea_payload() -> dict:
         "concept": "Create a clear checklist that helps first-time owners prepare before opening their business.",
         "why_it_fits": "The creator teaches practical small-business skills to a beginner audience.",
         "audience_value": "The audience receives a simple sequence they can save and use.",
+        "audience_problem": "New owners are unsure what to prepare before opening.",
+        "unique_angle": "A low-cost checklist grounded in common first-month decisions.",
+        "practical_takeaway": "A checklist the audience can save and complete.",
+        "risks_and_caveats": "Local licensing rules vary; confirm with the relevant authority.",
+        "regional_relevance": "Use examples only when they match the stated audience market.",
+        "opportunity_type": "evergreen",
+        "perspective_tags": ["business", "education", "local_context"],
+        "content_effort": "low",
         "content_format": "carousel",
         "target_platform": "facebook",
         "language": "en",
@@ -41,6 +50,7 @@ def test_idea_prompt_uses_profile_preferences_history_and_research_evidence() ->
             "preferred_formats": ["carousel", "reel"],
             "avoid_topics": ["political persuasion"],
             "preferred_languages": ["en", "ta"],
+            "audience_regions": ["Sri Lanka", "South Asia"],
         },
         workspace={"name": "North Star Creator Space", "timezone": "Asia/Colombo"},
         recent_content=[{"type": "draft", "title": "How to price a service"}],
@@ -61,6 +71,11 @@ def test_idea_prompt_uses_profile_preferences_history_and_research_evidence() ->
     assert "Small business education" in prompt
     assert "First-time Sri Lankan business owners" in prompt
     assert "customer service" in prompt
+    assert "South Asia" in prompt
+    assert "audience_problem" in prompt
+    assert "unique_angle" in prompt
+    assert "practical_takeaway" in prompt
+    assert "risks_and_caveats" in prompt
     assert "political persuasion" in prompt
     assert "How to price a service" in prompt
     assert "dismissed" in prompt
@@ -152,3 +167,10 @@ async def test_openai_idea_request_uses_structured_output_and_disables_storage(m
     assert captured["body"]["store"] is False
     assert captured["body"]["text"]["format"]["type"] == "json_schema"
     assert captured["body"]["text"]["format"]["strict"] is True
+
+
+
+def test_idea_provider_supports_all_research_languages_for_creator_output() -> None:
+    assert len(LANGUAGES) == 22
+    assert {"en", "si", "ta", "es", "fr", "de", "pt", "ar", "hi", "zh", "ja",
+            "ko", "ru", "id", "tr", "sw", "bn", "ur", "it", "nl", "vi", "th"} == set(LANGUAGES)
