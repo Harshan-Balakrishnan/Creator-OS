@@ -27,6 +27,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 - 0015: expands research-language preferences to up to 12 codes from the supported 22-language GDELT/Bluesky set.
 - 0016: registers the World Bank Indicators API as an official-data provider and records official indicator observation counts.
 - 0017: expands creator output language validation to the 22-language research set, stores audience-market preferences, adds multi-perspective opportunity fields and evidence-family counts, and adds editorial planning fields/indexes.
+- 0018: adds workspace-editor-only UPDATE permission for editorial brief planning; it does not grant publishing approval.
 
 ## Implemented application foundation
 
@@ -93,7 +94,7 @@ Migrations are immutable after application; the runner records SHA-256 checksums
 ## Validation performed
 
 - GitHub Actions has successfully run Ruff, API tests, ESLint, a Next.js 16 production build and an npm audit with no moderate-or-higher advisories.
-- A PostgreSQL 16 CI job successfully applied migrations 0001–0017 to a fresh database and ran the migration runner a second time to verify idempotency.
+- A PostgreSQL 16 CI job successfully applied migrations 0001–0018 to a fresh database and ran the migration runner a second time to verify idempotency.
 - Real PostgreSQL tests using the restricted API role passed for two-user workspace isolation, rejection of cross-tenant content writes and isolation of AI usage counters.
 - The end-to-end HTTP test covers registration, CSRF rejection, sign-in, workspace creation, brand memory create/read/update, profile-driven idea generation with a mocked provider, idea save/dismiss/convert workflow, content brief creation/listing, mocked AI draft generation, immutable draft persistence, shared daily quota enforcement, tenant-isolation checks, logout and session invalidation.
 - Idea provider unit tests verify profile/history/research prompt context, multi-perspective evidence instructions, 22-language output support, strict structured output, score validation, exact source reference handling and store=false request configuration.
