@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Activity, ArrowRight, Bookmark, CheckCircle2, CircleUserRound, Copy, LayoutDashboard, LogOut, Plus, ShieldCheck, Sparkles, Globe2, Play, Pause, RefreshCw, ExternalLink } from "lucide-react";
+import { Activity, ArrowRight, Bookmark, CheckCircle2, CircleUserRound, Copy, LayoutDashboard, LogOut, Plus, ShieldCheck, Sparkles, Globe2, Play, Pause, RefreshCw, ExternalLink, CalendarDays } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
