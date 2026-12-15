@@ -8,14 +8,22 @@ import { useRouter } from "next/navigation";
 import { VoiceComposer } from "@/components/voice-composer";
 import { apiRequest } from "@/lib/api";
 
-type Language = "en" | "si" | "ta";
-type ResearchLanguage =
+type Language =
   | "en" | "si" | "ta" | "es" | "fr" | "de" | "pt" | "ar" | "hi" | "zh" | "ja"
   | "ko" | "ru" | "id" | "tr" | "sw" | "bn" | "ur" | "it" | "nl" | "vi" | "th";
-const RESEARCH_LANGUAGE_CODES: ResearchLanguage[] = [
-  "en", "si", "ta", "es", "fr", "de", "pt", "ar", "hi", "zh", "ja",
-  "ko", "ru", "id", "tr", "sw", "bn", "ur", "it", "nl", "vi", "th",
+type SpeechLanguage = "en" | "si" | "ta";
+type ResearchLanguage = Language;
+const LANGUAGE_OPTIONS: { code: Language; label: string }[] = [
+  { code: "en", label: "English" }, { code: "si", label: "සිංහල" }, { code: "ta", label: "தமிழ்" },
+  { code: "es", label: "Español" }, { code: "fr", label: "Français" }, { code: "de", label: "Deutsch" },
+  { code: "pt", label: "Português" }, { code: "ar", label: "العربية" }, { code: "hi", label: "हिन्दी" },
+  { code: "zh", label: "中文" }, { code: "ja", label: "日本語" }, { code: "ko", label: "한국어" },
+  { code: "ru", label: "Русский" }, { code: "id", label: "Bahasa Indonesia" }, { code: "tr", label: "Türkçe" },
+  { code: "sw", label: "Kiswahili" }, { code: "bn", label: "বাংলা" }, { code: "ur", label: "اردو" },
+  { code: "it", label: "Italiano" }, { code: "nl", label: "Nederlands" }, { code: "vi", label: "Tiếng Việt" },
+  { code: "th", label: "ไทย" },
 ];
+const RESEARCH_LANGUAGE_CODES: ResearchLanguage[] = LANGUAGE_OPTIONS.map((item) => item.code);
 type Workspace = {
   id: string;
   name: string;
@@ -95,6 +103,7 @@ type BrandProfile = {
   tone_of_voice: Record<string, string>;
   visual_identity: Record<string, string>;
   preferred_languages: Language[];
+  audience_regions: string[];
   niche: string;
   target_audience: string;
   creator_goals: string[];
@@ -111,6 +120,16 @@ type CreatorIdea = {
   concept: string;
   why_it_fits: string;
   audience_value: string;
+  audience_problem: string;
+  unique_angle: string;
+  practical_takeaway: string;
+  risks_and_caveats: string;
+  regional_relevance: string;
+  opportunity_type: string;
+  perspective_tags: string[];
+  content_effort: "low" | "medium" | "high";
+  evidence_status: string;
+  source_family_counts: Record<string, number>;
   content_format: string;
   target_platform: string;
   language: Language;
@@ -133,6 +152,37 @@ function parsePreferenceList(value: string, lowercase = false, maxItems = 20): s
   return [...unique.values()].slice(0, maxItems);
 }
 
+
+type CalendarItem = {
+  id: string;
+  objective: string;
+  topic: string;
+  content_format: string;
+  target_platform: string;
+  language: Language;
+  planned_date: string | null;
+  planning_status: "backlog" | "planned" | "in_progress" | "ready" | "completed" | "cancelled";
+  planning_notes: string;
+  created_at: string;
+  content_item_id: string | null;
+  draft_title: string | null;
+  draft_status: string | null;
+};
+type QualityAssessment = {
+  assessment_id: string;
+  content_item_id: string;
+  content_version_id: string;
+  version_number: number;
+  result: "pass" | "needs_review" | "fail";
+  score: number;
+  score_type: string;
+  summary: string;
+  human_review_required: boolean;
+  factual_accuracy: string;
+  language_fluency: string;
+  dimensions: Record<string, number>;
+  checks: { id: string; status: "pass" | "needs_review" | "fail"; message: string }[];
+};
 
 type DraftVersion = {
   id: string;
@@ -253,6 +303,7 @@ export default function StudioPage() {
   const [workspaceName, setWorkspaceName] = useState("");
   const [organisationType, setOrganisationType] = useState<"individual" | "business" | "agency">("individual");
   const [language, setLanguage] = useState<Language>("en");
+  const [speechLanguage, setSpeechLanguage] = useState<SpeechLanguage>("en");
   const [idea, setIdea] = useState("");
   const [format, setFormat] = useState("text_post");
   const [targetPlatform, setTargetPlatform] = useState("facebook");
@@ -272,6 +323,7 @@ export default function StudioPage() {
   const [brandAvoid, setBrandAvoid] = useState("");
   const [brandVisual, setBrandVisual] = useState("");
   const [brandLanguages, setBrandLanguages] = useState<Language[]>(["en"]);
+  const [brandAudienceRegions, setBrandAudienceRegions] = useState("");
   const [brandNiche, setBrandNiche] = useState("");
   const [brandAudience, setBrandAudience] = useState("");
   const [brandGoals, setBrandGoals] = useState("");
@@ -297,6 +349,11 @@ export default function StudioPage() {
   const [brandLoading, setBrandLoading] = useState(false);
   const [savingBrand, setSavingBrand] = useState(false);
   const [brandMessage, setBrandMessage] = useState("");
+  const [calendarItems, setCalendarItems] = useState<CalendarItem[]>([]);
+  const [calendarMessage, setCalendarMessage] = useState("");
+  const [calendarBusyId, setCalendarBusyId] = useState<string | null>(null);
+  const [qualityResults, setQualityResults] = useState<Record<string, QualityAssessment>>({});
+  const [qualityBusyId, setQualityBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -328,6 +385,7 @@ export default function StudioPage() {
           setBrandAvoid(brandResult.profile?.tone_of_voice.avoid || "");
           setBrandVisual(brandResult.profile?.visual_identity.guidance || "");
           setBrandLanguages(brandResult.profile?.preferred_languages || [initialWorkspace.default_language]);
+          setBrandAudienceRegions((brandResult.profile?.audience_regions || []).join(", "));
           setBrandNiche(brandResult.profile?.niche || "");
           setBrandAudience(brandResult.profile?.target_audience || "");
           setBrandGoals((brandResult.profile?.creator_goals || []).join(", "));
@@ -338,6 +396,7 @@ export default function StudioPage() {
           await Promise.all([
             loadIntelligence(initialWorkspace.id),
             loadCreatorIdeas(initialWorkspace.id),
+            loadEditorialCalendar(initialWorkspace.id),
           ]);
         }
       } catch {
@@ -365,6 +424,70 @@ export default function StudioPage() {
       setWatchItems(itemsResult.items);
     } catch (err) {
       setWatchMessage(err instanceof Error ? err.message : "Global Intelligence settings could not be loaded.");
+    }
+  }
+
+  function localDateString(value: Date) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, "0");
+    const day = String(value.getDate()).padStart(2, "0");
+    return year + "-" + month + "-" + day;
+  }
+
+  async function loadEditorialCalendar(workspaceId: string) {
+    try {
+      const start = new Date();
+      start.setDate(start.getDate() - 7);
+      const end = new Date();
+      end.setDate(end.getDate() + 30);
+      const result = await apiRequest<{ items: CalendarItem[] }>(
+        "/editorial/calendar?workspace_id=" + workspaceId
+          + "&start_date=" + localDateString(start)
+          + "&end_date=" + localDateString(end)
+          + "&include_backlog=true",
+      );
+      setCalendarItems(result.items);
+    } catch (err) {
+      setCalendarMessage(err instanceof Error ? err.message : "The editorial calendar could not be loaded.");
+    }
+  }
+
+  async function saveCalendarPlan(item: CalendarItem) {
+    if (!selectedWorkspace) return;
+    setCalendarBusyId(item.id);
+    setCalendarMessage("");
+    try {
+      await apiRequest("/editorial/calendar/briefs/" + item.id, {
+        method: "PATCH",
+        body: JSON.stringify({
+          workspace_id: selectedWorkspace,
+          planned_date: item.planned_date || null,
+          planning_status: item.planning_status,
+          planning_notes: item.planning_notes,
+        }),
+      });
+      await loadEditorialCalendar(selectedWorkspace);
+      setCalendarMessage("Editorial plan saved. This does not approve or publish the content.");
+    } catch (err) {
+      setCalendarMessage(err instanceof Error ? err.message : "The editorial plan could not be saved.");
+    } finally {
+      setCalendarBusyId(null);
+    }
+  }
+
+  async function runQualityCheck(contentItemId: string) {
+    if (!selectedWorkspace) return;
+    setQualityBusyId(contentItemId);
+    try {
+      const result = await apiRequest<QualityAssessment>(
+        "/editorial/content/" + contentItemId + "/assess?workspace_id=" + selectedWorkspace,
+        { method: "POST" },
+      );
+      setQualityResults((current) => ({ ...current, [contentItemId]: result }));
+    } catch (err) {
+      setBriefError(err instanceof Error ? err.message : "The quality check could not be completed.");
+    } finally {
+      setQualityBusyId(null);
     }
   }
 
@@ -441,6 +564,7 @@ export default function StudioPage() {
       await Promise.all([
         loadCreatorIdeas(selectedWorkspace),
         refreshBriefs(selectedWorkspace),
+        loadEditorialCalendar(selectedWorkspace),
       ]);
       setIdeaMessage(result.brief.message);
     } catch (err) {
@@ -548,6 +672,7 @@ export default function StudioPage() {
       setBrandAvoid(profile?.tone_of_voice.avoid || "");
       setBrandVisual(profile?.visual_identity.guidance || "");
       setBrandLanguages(profile?.preferred_languages || [selected?.default_language || "en"]);
+      setBrandAudienceRegions((profile?.audience_regions || []).join(", "));
       setBrandNiche(profile?.niche || "");
       setBrandAudience(profile?.target_audience || "");
       setBrandGoals((profile?.creator_goals || []).join(", "));
@@ -569,6 +694,9 @@ export default function StudioPage() {
     setCreatorIdeas([]);
     setBrandNiche("");
     setBrandAudience("");
+    setBrandAudienceRegions("");
+    setCalendarItems([]);
+    setQualityResults({});
     setSelectedWorkspace(workspaceId);
     const selected = workspaces.find((item) => item.id === workspaceId);
     if (selected) setLanguage(selected.default_language);
@@ -578,6 +706,7 @@ export default function StudioPage() {
       loadBrandProfile(workspaceId, workspaces),
       loadIntelligence(workspaceId),
       loadCreatorIdeas(workspaceId),
+      loadEditorialCalendar(workspaceId),
     ]);
   }
 
@@ -599,6 +728,7 @@ export default function StudioPage() {
           tone_of_voice: toneOfVoice,
           visual_identity: visualIdentity,
           preferred_languages: brandLanguages,
+          audience_regions: parsePreferenceList(brandAudienceRegions, false, 8),
           niche: brandNiche,
           target_audience: brandAudience,
           creator_goals: parsePreferenceList(brandGoals, false, 8),
@@ -649,6 +779,7 @@ export default function StudioPage() {
         refreshContentItems(result.workspace.id),
         loadBrandProfile(result.workspace.id, [result.workspace]),
         loadCreatorIdeas(result.workspace.id),
+        loadEditorialCalendar(result.workspace.id),
       ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create your workspace.");
@@ -677,7 +808,10 @@ export default function StudioPage() {
       });
       setSuccess(result.brief.message);
       setIdea("");
-      await refreshBriefs(selectedWorkspace);
+      await Promise.all([
+        refreshBriefs(selectedWorkspace),
+        loadEditorialCalendar(selectedWorkspace),
+      ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Your idea could not be saved.");
     } finally {
@@ -753,6 +887,7 @@ export default function StudioPage() {
           <a className="studio-nav__item" href="#idea-engine"><Sparkles size={18} /> Ideas for you</a>
           <a className="studio-nav__item" href="#create"><Sparkles size={18} /> Create content</a>
           <a className="studio-nav__item" href="#saved-ideas"><LayoutDashboard size={18} /> Saved ideas</a>
+          <a className="studio-nav__item" href="#editorial-calendar"><CalendarDays size={18} /> Editorial calendar</a>
           <a className="studio-nav__item" href="#global-intelligence"><Globe2 size={18} /> Global intelligence</a>
         </nav>
         <div className="sidebar-bottom">
@@ -772,6 +907,7 @@ export default function StudioPage() {
         <a href="#idea-engine"><Sparkles /><span>Ideas</span></a>
         <a href="#global-intelligence"><Globe2 /><span>Explore</span></a>
         <a href="#saved-ideas"><Bookmark /><span>Library</span></a>
+        <a href="#editorial-calendar"><CalendarDays /><span>Plan</span></a>
       </nav>
 
       <section className="studio-main" id="overview">
@@ -797,11 +933,9 @@ export default function StudioPage() {
                   <option value="agency">My agency</option>
                 </select>
               </label>
-              <label>Preferred language
+              <label>Preferred content language
                 <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
-                  <option value="en">English</option>
-                  <option value="si">සිංහල</option>
-                  <option value="ta">தமிழ்</option>
+                  {LANGUAGE_OPTIONS.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
                 </select>
               </label>
               {error && <p className="form-error" role="alert">{error}</p>}
@@ -875,6 +1009,10 @@ export default function StudioPage() {
                       <input value={brandAudience} onChange={(event) => setBrandAudience(event.target.value)} maxLength={1200} placeholder="e.g. first-time entrepreneurs in Sri Lanka" />
                     </label>
                   </div>
+                  <label>Audience markets or regions (comma separated)
+                    <input value={brandAudienceRegions} onChange={(event) => setBrandAudienceRegions(event.target.value)} maxLength={500} placeholder="e.g. Sri Lanka, South Asia, United Kingdom" />
+                    <span className="field-hint">These are audience markets, not precise location tracking.</span>
+                  </label>
                   <div className="field-row">
                     <label>Your goals (comma separated)
                       <input value={brandGoals} onChange={(event) => setBrandGoals(event.target.value)} maxLength={1200} placeholder="education, community, awareness, leads" />
@@ -908,17 +1046,13 @@ export default function StudioPage() {
                   <div className="brand-language-group">
                     <span className="brand-language-title">Languages you want to create in</span>
                     <div className="brand-language-options">
-                      {([
-                        ["en", "English"],
-                        ["si", "සිංහල"],
-                        ["ta", "தமிழ்"],
-                      ] as const).map(([value, label]) => (
-                        <label key={value}>
+                      {LANGUAGE_OPTIONS.map(({ code, label }) => (
+                        <label key={code}>
                           <input
                             type="checkbox"
-                            checked={brandLanguages.includes(value)}
-                            onChange={(event) => toggleBrandLanguage(value, event.target.checked)}
-                            disabled={brandLanguages.length === 1 && brandLanguages.includes(value)}
+                            checked={brandLanguages.includes(code)}
+                            onChange={(event) => toggleBrandLanguage(code, event.target.checked)}
+                            disabled={brandLanguages.length === 1 && brandLanguages.includes(code)}
                           />
                           {label}
                         </label>
@@ -987,6 +1121,32 @@ export default function StudioPage() {
                       <strong>Value for your audience</strong>
                       <p>{item.audience_value}</p>
                     </div>
+                    <div className="creator-idea__reason">
+                      <strong>Audience problem</strong>
+                      <p>{item.audience_problem}</p>
+                    </div>
+                    <div className="creator-idea__reason">
+                      <strong>What makes this angle different</strong>
+                      <p>{item.unique_angle}</p>
+                    </div>
+                    <div className="creator-idea__reason">
+                      <strong>Practical takeaway</strong>
+                      <p>{item.practical_takeaway}</p>
+                    </div>
+                    {item.risks_and_caveats && (
+                      <div className="creator-idea__caveat">
+                        <strong>Risks and caveats</strong><p>{item.risks_and_caveats}</p>
+                      </div>
+                    )}
+                    {item.regional_relevance && (
+                      <p className="creator-idea__timing"><strong>Regional relevance:</strong> {item.regional_relevance}</p>
+                    )}
+                    <div className="creator-idea__scores">
+                      <span>{item.opportunity_type.replaceAll("_", " ")}</span>
+                      <span>{item.content_effort} effort</span>
+                      <span>Evidence: {item.evidence_status.replaceAll("_", " ")}</span>
+                      {item.perspective_tags.map((tag) => <span key={tag}>{tag}</span>)}
+                    </div>
                     <blockquote className="creator-idea__hook">{item.hook}</blockquote>
                     {item.timing_reason && <p className="creator-idea__timing">{item.timing_reason}</p>}
                     <div className="creator-idea__scores">
@@ -1053,7 +1213,7 @@ export default function StudioPage() {
                     </select>
                   </label>
                 </div>
-                <VoiceComposer value={idea} onChange={setIdea} language={language} onLanguageChange={setLanguage} />
+                <VoiceComposer value={idea} onChange={setIdea} language={speechLanguage} onLanguageChange={setSpeechLanguage} />
                 <label className="ai-consent">
                   <input type="checkbox" checked={aiConsent} onChange={(event) => setAiConsent(event.target.checked)} />
                   <span>
@@ -1215,7 +1375,26 @@ export default function StudioPage() {
                       </details>
                     ) : null}
                     {item.metadata.creative_direction && <p className="generated-draft__visual"><strong>Visual direction:</strong> {item.metadata.creative_direction}</p>}
-                    <DraftEditor key={item.version_id} item={item} onSaved={() => refreshContentItems(selectedWorkspace)} />
+                    <div className="quality-check-panel">
+                      <button type="button" className="button button--small button--muted" disabled={qualityBusyId === item.id} onClick={() => void runQualityCheck(item.id)}>
+                        {qualityBusyId === item.id ? "Checking this version…" : "Run editorial quality check"} <ShieldCheck size={14} />
+                      </button>
+                      {qualityResults[item.id] && (
+                        <div className="quality-check-result">
+                          <div className="quality-check-result__top">
+                            <strong>Version {qualityResults[item.id].version_number} · {qualityResults[item.id].result.replaceAll("_", " ")}</strong>
+                            <span>{qualityResults[item.id].score}/100 advisory score</span>
+                          </div>
+                          <p>{qualityResults[item.id].summary}</p>
+                          <p className="field-hint">Facts are not verified and language fluency is not independently assessed. Human review remains required.</p>
+                          <ul>{qualityResults[item.id].checks.filter((check) => check.status !== "pass").map((check) => <li key={check.id}>{check.message}</li>)}</ul>
+                        </div>
+                      )}
+                    </div>
+                    <DraftEditor key={item.version_id} item={item} onSaved={async () => {
+                      await refreshContentItems(selectedWorkspace);
+                      setQualityResults((current) => { const next = { ...current }; delete next[item.id]; return next; });
+                    }} />
                     {item.hashtags.length > 0 && <p className="generated-draft__hashtags">{item.hashtags.join(" ")}</p>}
                     <div className="generated-draft__footer">
                       <span><ShieldCheck size={13} /> Draft only · Not published</span>
