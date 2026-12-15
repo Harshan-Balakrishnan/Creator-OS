@@ -6,7 +6,7 @@ Creator OS is a global-first, privacy-first AI operating system for individual c
 
 ## Product principles
 
-- Voice-first interaction with English, Sinhala and Tamil as initial language priorities.
+- Voice capture initially supports English, Sinhala and Tamil where browser speech recognition is available; creator profiles, briefs and AI content output support a broader 22-language code set, subject to language-specific evaluation.
 - Human approval is mandatory for every publication. Silence is never consent.
 - Private-by-default customer data and strict workspace isolation.
 - No shared-model training on private customer content by default.
@@ -87,7 +87,10 @@ To stop the application without deleting its database volume, run `docker compos
 - Organisation and workspace creation for individual creators, businesses and agencies.
 - Workspace-scoped content brief capture and saved-idea library.
 - Private workspace creator profiles for niche, target audience, goals, content pillars, preferred platforms/formats/languages, topics to avoid, brand voice and visual direction.
-- Profile-driven idea recommendations that do not require a user-supplied topic: the engine considers creator preferences, recent briefs/drafts, previous saved/dismissed ideas and available Watchtower research.
+- Profile-driven idea recommendations that do not require a user-supplied topic: the engine considers creator preferences, audience markets, recent briefs/drafts, previous saved/dismissed ideas and available Watchtower research.
+- Multi-perspective opportunity records include audience problem, unique angle, practical takeaway, regional relevance, production effort, risks/caveats and perspective tags. Evidence status is derived from exact accepted evidence references and source-family metadata.
+- Editorial calendar for backlog, planned, in-progress, ready-for-review, completed and cancelled briefs. Calendar planning never approves or publishes content.
+- Advisory pre-publish quality checks are stored against the exact immutable content version assessed. The checks flag missing structure and likely review needs; they do not verify facts, language fluency, rights or platform compliance.
 - Ranked idea cards explain profile fit, audience value, a suggested hook, format/platform/language and available evidence links; users can save, dismiss or convert an idea into a content brief.
 - Voice-to-text capture using the browser speech service when available, with English, Sinhala and Tamil language choices.
 - Raw audio is not uploaded to or stored by Creator OS in this implementation. Browser speech-recognition providers may process audio; the user is shown a consent notice before starting.
@@ -106,11 +109,15 @@ To stop the application without deleting its database volume, run `docker compos
 - Personalised idea generation uses OpenAI Structured Outputs with store=false, strict output validation, exact evidence-ID allow-listing and immutable saved recommendation records.
 - Idea feedback (saved, dismissed or converted) is included in later recommendation context to reduce repetition and learn creator preferences.
 
-AI drafting and personalised idea generation require a server-side OPENAI_API_KEY and are not active on the current Vercel preview because the backend has not been provisioned. When generating a draft, the selected brief and brand profile are sent to OpenAI. When generating personalised ideas, the creator profile, preferences, recent content history and available research metadata are sent. Both Responses API requests set store=false, but provider data handling and retention policies still apply. Image/video generation, object storage, billing, privacy export/deletion workflows and Facebook publishing are not connected. Global Intelligence uses four source families but is not exhaustive worldwide coverage. GDELT news headlines are discovery leads, Bluesky samples are not representative polls, arXiv preprints are not necessarily peer reviewed, and World Bank indicators are historical/periodic data rather than live measurements. Multiple news domains are corroboration signals, not fact verification. Some languages, countries, publishers and platforms remain underrepresented; regions are query hints rather than strict geofences. Automatic research is opt-in per workspace. Personalised idea batches are currently generated when the user requests them; scheduled automatic idea delivery is not implemented yet. Publishing, spending and account changes are not autonomous. No social account is connected and no post is automatically published.
+AI drafting and personalised idea generation require a server-side OPENAI_API_KEY and are not active on the current Vercel preview because the backend has not been provisioned. When generating a draft, the selected brief and brand profile are sent to OpenAI. When generating personalised ideas, the creator profile, audience-market preferences, recent content history and available research metadata are sent. Both Responses API requests set store=false, but provider data handling and retention policies still apply. Image/video generation, object storage, billing, privacy export/deletion workflows and Facebook publishing are not connected. Global Intelligence uses four source families but is not exhaustive worldwide coverage. GDELT news headlines are discovery leads, Bluesky samples are not representative polls, arXiv preprints are not necessarily peer reviewed, and World Bank indicators are historical/periodic data rather than live measurements. Multiple news domains are corroboration signals, not fact verification. Some languages, countries, publishers and platforms remain underrepresented; regions are query hints rather than strict geofences. Automatic research is opt-in per workspace. Personalised idea batches are currently generated when the user requests them; scheduled automatic idea delivery is not implemented yet. Publishing, spending and account changes are not autonomous. No social account is connected and no post is automatically published.
+
+## Global product strategy
+
+The global market and competitor research, multi-perspective opportunity framework, source-quality plan, regional product strategy, platform API constraints, business-model hypotheses, trust requirements and phased roadmap are documented in [Global Creator Intelligence Strategy](docs/product/global-creator-intelligence-strategy.md). This is a first-pass desk review, not a representative survey of creators worldwide.
 
 ## Database and security
 
-- Migrations are immutable once applied; the migration runner records SHA-256 checksums and rejects edited applied migrations.
+- Migrations are immutable once applied; the migration runner records SHA-256 checksums and rejects edited applied migrations. Migration 0017 adds 22-language creator output support, audience-market preferences, structured opportunity analysis and editorial planning fields.
 - The API uses a dedicated database role with `NOBYPASSRLS`.
 - Auth tables are accessed through narrow database functions; the API role has no direct row access to user or session tables.
 - Workspace-scoped queries set `app.user_id` transaction-locally.
