@@ -16,6 +16,19 @@ CONTENT_FORMATS = (
 PLATFORMS = ("facebook", "instagram", "youtube", "tiktok", "linkedin", "x")
 LANGUAGES = SUPPORTED_LANGUAGE_CODES
 
+PerspectiveTag = Literal[
+    "audience", "creator_fit", "geography", "language_culture", "economic",
+    "technology_science", "policy_regulation", "society_culture",
+    "consumer_behaviour", "competition_industry", "platform",
+    "creator_economy", "ethics_safety", "production_reality",
+]
+PERSPECTIVE_TAG_VALUES = [
+    "audience", "creator_fit", "geography", "language_culture", "economic",
+    "technology_science", "policy_regulation", "society_culture",
+    "consumer_behaviour", "competition_industry", "platform",
+    "creator_economy", "ethics_safety", "production_reality",
+]
+
 IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
@@ -36,7 +49,7 @@ IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
                     "risks_and_caveats": {"type": "string"},
                     "regional_relevance": {"type": "string"},
                     "opportunity_type": {"type": "string", "enum": ["timely", "evergreen", "seasonal", "educational", "industry_shift", "community_question", "data_story"]},
-                    "perspective_tags": {"type": "array", "maxItems": 8, "items": {"type": "string"}},
+                    "perspective_tags": {"type": "array", "maxItems": 8, "items": {"type": "string", "enum": PERSPECTIVE_TAG_VALUES}},
                     "content_effort": {"type": "string", "enum": ["low", "medium", "high"]},
                     "content_format": {"type": "string", "enum": list(CONTENT_FORMATS)},
                     "target_platform": {"type": "string", "enum": list(PLATFORMS)},
@@ -81,7 +94,7 @@ class CreatorIdea(BaseModel):
         "timely", "evergreen", "seasonal", "educational", "industry_shift",
         "community_question", "data_story"
     ]
-    perspective_tags: list[str] = Field(default_factory=list, max_length=8)
+    perspective_tags: list[PerspectiveTag] = Field(default_factory=list, max_length=8)
     content_effort: Literal["low", "medium", "high"] = "medium"
     content_format: Literal[
         "text_post", "image_post", "carousel", "video", "reel", "story", "article", "other"
@@ -165,6 +178,7 @@ def build_idea_prompt(
         "platforms, formats, goals and languages. Respect avoided topics and recent content history. "
         "For every idea, explicitly state the audience_problem, unique_angle, practical_takeaway, "
         "risks_and_caveats, regional_relevance, opportunity_type, perspective_tags and content_effort. "
+        "Use only perspective tags from this taxonomy: " + ", ".join(PERSPECTIVE_TAG_VALUES) + ". "
         "Do not claim local relevance without evidence or a creator-specified audience region.\\n"
         "Evidence discipline is mandatory. The research context contains source metadata and headlines, not "
         "necessarily the full article or original study. Never imply that you read a linked article or paper "
