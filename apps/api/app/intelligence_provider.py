@@ -39,10 +39,30 @@ def _http_json(url: str, user_agent: str) -> dict:
     return payload
 
 
+BROAD_REGION_CONTEXTS = {
+    "africa", "asia", "europe", "north america", "south america", "oceania",
+    "middle east", "south asia", "southeast asia", "east asia", "central asia",
+    "latin america", "central america", "caribbean",
+}
+
+
+def _gdelt_region_query(topic: str, region: str) -> tuple[str, str, str | None]:
+    cleaned_region = " ".join(region.casefold().split())
+    if not cleaned_region or cleaned_region == "global":
+        return topic, "global_unfiltered", None
+    if cleaned_region in BROAD_REGION_CONTEXTS:
+        return f'{topic} "{region.strip()}"', "region_query_context_only", None
+    country_slug = re.sub(r"[^a-z0-9]", "", cleaned_region)
+    if not country_slug:
+        return topic, "region_unrecognised_not_applied", None
+    return f"{topic} sourcecountry:{country_slug}", "publisher_country_filter", country_slug
+
+
 def search_gdelt(topic: str, language: str, limit: int = 10, region: str = "global") -> list[dict]:
     # GDELT returns news-index metadata; article text is not ingested.
+    query, geography_mode, country_filter = _gdelt_region_query(topic, region)
     params = urlencode({
-        "query": topic if region == "global" else f"{topic} {region}",
+        "query": query,
         "mode": "ArtList",
         "format": "json",
         "maxrecords": min(max(limit, 1), 20),
@@ -81,7 +101,10 @@ def search_gdelt(topic: str, language: str, limit: int = 10, region: str = "glob
             "metadata": {
                 "signal_type": "news_index_result",
                 "region_query": region,
+                "geography_mode": geography_mode,
+                "sourcecountry_filter": country_filter,
                 "publisher_country_is_reported_metadata": True,
+                "story_location_is_not_verified": True,
             },
         })
     return results
