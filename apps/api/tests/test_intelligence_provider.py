@@ -50,6 +50,12 @@ def test_gdelt_results_retain_publisher_country_and_language(monkeypatch) -> Non
     search_gdelt("education", "hi", 1, "global")
     assert "sourcelang=Hindi" in captured["url"]
 
+    search_gdelt("education", "en", 1, "Sri Lanka")
+    assert "sourcecountry%3Asrilanka" in captured["url"]
+
+    search_gdelt("education", "en", 1, "South Asia")
+    assert "%22South+Asia%22" in captured["url"] or "%22South%20Asia%22" in captured["url"]
+
 
 def test_bluesky_search_retains_only_aggregate_sample_metadata(monkeypatch) -> None:
     payload = {
