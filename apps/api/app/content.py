@@ -15,6 +15,7 @@ from app.ai_provider import (
 from app.auth import AuthenticatedUser, get_current_user, require_authenticated_csrf
 from app.config import get_settings
 from app.db import engine, set_user_context
+from app.languages import LanguageCode
 from app.rate_limit import enforce_rate_limit
 
 router = APIRouter(prefix="/api/v1/content", tags=["content"])
@@ -27,7 +28,7 @@ class CreateBriefRequest(BaseModel):
     topic: str = Field(min_length=3, max_length=2000)
     content_format: Literal["text_post", "image_post", "carousel", "video", "reel", "story", "article", "other"] = "text_post"
     target_platform: Literal["facebook", "instagram", "youtube", "tiktok", "linkedin", "x"] = "facebook"
-    language: Literal["en", "si", "ta"] = "en"
+    language: LanguageCode = "en"
 
 
 class GenerateDraftRequest(BaseModel):
