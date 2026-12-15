@@ -6,7 +6,7 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.ai_provider import AIProviderError, extract_output_text
-from app.languages import LANGUAGE_NAMES, LanguageCode, SUPPORTED_LANGUAGE_CODES
+from app.languages import LANGUAGE_NAMES, SUPPORTED_LANGUAGE_CODES, LanguageCode
 
 IDEA_PROMPT_VERSION = "creator-ideas-v3-global-opportunity"
 
