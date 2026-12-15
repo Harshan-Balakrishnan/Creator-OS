@@ -37,6 +37,7 @@ def evaluate_draft_quality(draft: dict) -> dict:
     caption = str(draft.get("caption") or "").strip()
     body = str(draft.get("body") or "").strip()
     script = str(draft.get("script") or "").strip()
+    call_to_action = str(draft.get("call_to_action") or "").strip()
     content_format = str(draft.get("content_format") or "text_post")
     target_audience = str(draft.get("target_audience") or "").strip()
     objective = str(draft.get("objective") or "").strip()
@@ -67,6 +68,11 @@ def evaluate_draft_quality(draft: dict) -> dict:
         add("opening_hook", "pass", "An opening hook is present.")
     else:
         add("opening_hook", "needs_review", "Add or review an opening hook so the audience understands why to continue.")
+
+    if call_to_action:
+        add("call_to_action", "pass", "A call to action is present.")
+    else:
+        add("call_to_action", "needs_review", "Consider whether a clear, non-coercive call to action would help the audience take the next step.")
 
     if target_audience and objective:
         add("audience_alignment", "pass", "The saved audience and content objective are available for human alignment review.")
@@ -125,6 +131,17 @@ def evaluate_draft_quality(draft: dict) -> dict:
         add("visual_accessibility", "needs_review", "Some carousel slides lack visual direction. Add meaningful descriptions and later provide suitable alt text for actual media.")
     else:
         add("visual_accessibility", "pass", "No missing carousel visual-direction fields were detected.")
+
+    add(
+        "media_rights",
+        "needs_review",
+        "Asset ownership, licences, releases and usage rights are not verified by this check.",
+    )
+    add(
+        "platform_policy",
+        "needs_review",
+        "Live platform-specific rules, disclosure requirements and format limits are not checked here.",
+    )
 
     dimensions = {
         "completeness": 100 if not required_missing else max(0, 100 - 35 * len(required_missing)),
