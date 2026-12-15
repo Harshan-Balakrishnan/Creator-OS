@@ -9,13 +9,11 @@ from sqlalchemy import text
 
 from app.auth import AuthenticatedUser, get_current_user, require_authenticated_csrf
 from app.db import engine, set_user_context
+from app.languages import LanguageCode
 
 router = APIRouter(prefix="/api/v1/intelligence", tags=["global intelligence"])
 
-ResearchLanguage = Literal[
-    "en", "si", "ta", "es", "fr", "de", "pt", "ar", "hi", "zh", "ja", "ko",
-    "ru", "id", "tr", "sw", "bn", "ur", "it", "nl", "vi", "th",
-]
+ResearchLanguage = LanguageCode
 
 
 class WatchSettingsRequest(BaseModel):
@@ -271,3 +269,96 @@ async def list_runs(
         "started_at": row["started_at"].isoformat(),
         "completed_at": row["completed_at"].isoformat() if row["completed_at"] else None,
     } for row in rows]}
+
+
+@router.get("/coverage")
+async def get_research_coverage(
+    workspace_id: UUID,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> dict:
+    """Report observed workspace evidence coverage without implying exhaustive global reach."""
+    async with engine.begin() as connection:
+        await set_user_context(connection, user.id)
+        provider_result = await connection.execute(
+            text("""
+                SELECT p.provider_key, p.display_name, p.source_family,
+                       COUNT(*)::int AS record_count,
+                       COUNT(DISTINCT NULLIF(BTRIM(e.source_country), ''))::int AS country_count,
+                       COUNT(DISTINCT NULLIF(BTRIM(e.source_language), ''))::int AS language_count,
+                       COUNT(*) FILTER (
+                         WHERE NULLIF(BTRIM(e.source_country), '') IS NULL
+                       )::int AS unknown_geography_records,
+                       COUNT(*) FILTER (
+                         WHERE NULLIF(BTRIM(e.source_language), '') IS NULL
+                       )::int AS unknown_language_records,
+                       MAX(e.indexed_at) AS latest_indexed_at
+                FROM app.intelligence_evidence e
+                JOIN app.intelligence_source_providers p
+                  ON p.provider_key = e.provider_key
+                WHERE e.workspace_id = :workspace_id
+                GROUP BY p.provider_key, p.display_name, p.source_family
+                ORDER BY COUNT(*) DESC, p.display_name
+            """),
+            {"workspace_id": workspace_id},
+        )
+        country_result = await connection.execute(
+            text("""
+                SELECT BTRIM(source_country) AS country, COUNT(*)::int AS record_count
+                FROM app.intelligence_evidence
+                WHERE workspace_id = :workspace_id
+                  AND NULLIF(BTRIM(source_country), '') IS NOT NULL
+                GROUP BY BTRIM(source_country)
+                ORDER BY COUNT(*) DESC, BTRIM(source_country)
+                LIMIT 25
+            """),
+            {"workspace_id": workspace_id},
+        )
+        language_result = await connection.execute(
+            text("""
+                SELECT BTRIM(source_language) AS language, COUNT(*)::int AS record_count
+                FROM app.intelligence_evidence
+                WHERE workspace_id = :workspace_id
+                  AND NULLIF(BTRIM(source_language), '') IS NOT NULL
+                GROUP BY BTRIM(source_language)
+                ORDER BY COUNT(*) DESC, BTRIM(source_language)
+                LIMIT 22
+            """),
+            {"workspace_id": workspace_id},
+        )
+        providers = provider_result.mappings().all()
+        countries = country_result.mappings().all()
+        languages = language_result.mappings().all()
+
+    provider_coverage = [
+        {
+            "provider_key": row["provider_key"],
+            "provider_name": row["display_name"],
+            "source_family": row["source_family"],
+            "records": row["record_count"],
+            "countries_observed": row["country_count"],
+            "languages_observed": row["language_count"],
+            "unknown_geography_records": row["unknown_geography_records"],
+            "unknown_language_records": row["unknown_language_records"],
+            "latest_indexed_at": row["latest_indexed_at"].isoformat() if row["latest_indexed_at"] else None,
+        }
+        for row in providers
+    ]
+    return {
+        "total_records": sum(row["record_count"] for row in providers),
+        "unknown_geography_records": sum(row["unknown_geography_records"] for row in providers),
+        "unknown_language_records": sum(row["unknown_language_records"] for row in providers),
+        "provider_coverage": provider_coverage,
+        "country_coverage": [
+            {"country": row["country"], "records": row["record_count"]}
+            for row in countries
+        ],
+        "language_coverage": [
+            {"language": row["language"], "records": row["record_count"]}
+            for row in languages
+        ],
+        "coverage_note": (
+            "These are observed evidence records in this workspace, not proof of exhaustive worldwide coverage. "
+            "Country metadata may be absent or publisher-based; social samples may have unknown geography; "
+            "language labels can differ by provider; and source volume is not audience demand."
+        ),
+    }
