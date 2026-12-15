@@ -753,8 +753,17 @@ export default function StudioPage() {
 
   function toggleBrandLanguage(value: Language, checked: boolean) {
     setBrandLanguages((current) => {
-      if (checked) return current.includes(value) ? current : [...current, value];
+      if (checked) {
+        if (current.includes(value)) return current;
+        if (current.length >= 12) {
+          setBrandMessage("Choose up to 12 preferred content languages.");
+          return current;
+        }
+        setBrandMessage("");
+        return [...current, value];
+      }
       if (current.length === 1) return current;
+      setBrandMessage("");
       return current.filter((item) => item !== value);
     });
   }
@@ -1047,7 +1056,7 @@ export default function StudioPage() {
                     <textarea className="brand-textarea" value={brandVisual} onChange={(event) => setBrandVisual(event.target.value)} rows={2} maxLength={500} placeholder="Colours, photography style, design preferences…" />
                   </label>
                   <div className="brand-language-group">
-                    <span className="brand-language-title">Languages you want to create in</span>
+                    <span className="brand-language-title">Languages you want to create in (choose up to 12)</span>
                     <div className="brand-language-options">
                       {LANGUAGE_OPTIONS.map(({ code, label }) => (
                         <label key={code}>
