@@ -25,7 +25,7 @@ def _idea_payload() -> dict:
         "risks_and_caveats": "Local licensing rules vary; confirm with the relevant authority.",
         "regional_relevance": "Use examples only when they match the stated audience market.",
         "opportunity_type": "evergreen",
-        "perspective_tags": ["business", "education", "local_context"],
+        "perspective_tags": ["audience", "creator_fit", "geography"],
         "content_effort": "low",
         "content_format": "carousel",
         "target_platform": "facebook",
