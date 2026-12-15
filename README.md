@@ -117,7 +117,7 @@ The global market and competitor research, multi-perspective opportunity framewo
 
 ## Database and security
 
-- Migrations are immutable once applied; the migration runner records SHA-256 checksums and rejects edited applied migrations. Migration 0017 adds 22-language creator output support, audience-market preferences, structured opportunity analysis and editorial planning fields.
+- Migrations are immutable once applied; the migration runner records SHA-256 checksums and rejects edited applied migrations. Migrations 0017–0018 add 22-language creator output support, audience-market preferences, structured opportunity analysis, editorial planning fields and workspace-editor-only planning updates.
 - The API uses a dedicated database role with `NOBYPASSRLS`.
 - Auth tables are accessed through narrow database functions; the API role has no direct row access to user or session tables.
 - Workspace-scoped queries set `app.user_id` transaction-locally.
