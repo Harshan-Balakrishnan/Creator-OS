@@ -2,15 +2,15 @@ import json
 
 import pytest
 
-from app.ideas import _summarise_evidence
 from app.idea_provider import (
-    LANGUAGES,
     AIIdeaGenerationResult,
     CreatorIdea,
     GeneratedIdeas,
+    LANGUAGES,
     build_idea_prompt,
     generate_creator_ideas,
 )
+from app.ideas import _summarise_evidence
 
 
 def _idea_payload() -> dict:
