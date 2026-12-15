@@ -1404,6 +1404,63 @@ export default function StudioPage() {
                 ))}
               </div>
             </section>
+
+            <section className="create-card" id="editorial-calendar">
+              <div className="create-card__heading">
+                <div><span className="eyebrow">EDITORIAL PLANNING</span><h2>Turn ideas into a realistic publishing plan</h2></div>
+                <span className="step-pill">{calendarItems.length} ITEMS</span>
+              </div>
+              <p className="brand-memory-intro">
+                Plan what to create and when. This is an editorial calendar only: it does not connect to social accounts, approve posts or publish anything.
+              </p>
+              {calendarMessage && <p className="inline-message" role="status">{calendarMessage}</p>}
+              {calendarItems.length === 0 ? (
+                <div className="idea-empty-state">
+                  <CalendarDays size={24} />
+                  <strong>Your planning board is ready.</strong>
+                  <p>Save an idea or convert a recommendation into a brief. It will appear here for planning.</p>
+                </div>
+              ) : (
+                <div className="editorial-calendar-list">
+                  {calendarItems.map((item) => (
+                    <article className="editorial-calendar-item" key={item.id}>
+                      <div className="editorial-calendar-item__top">
+                        <div>
+                          <span className="eyebrow">{item.target_platform} · {item.content_format.replaceAll("_", " ")} · {item.language.toUpperCase()}</span>
+                          <h3>{item.draft_title || item.topic}</h3>
+                          <p>{item.objective}</p>
+                        </div>
+                        <span className="saved-idea__status">{item.planning_status.replaceAll("_", " ")}</span>
+                      </div>
+                      <div className="field-row">
+                        <label>Planned date
+                          <input type="date" value={item.planned_date || ""} onChange={(event) => setCalendarItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, planned_date: event.target.value || null, planning_status: event.target.value && entry.planning_status === "backlog" ? "planned" : entry.planning_status } : entry))} />
+                        </label>
+                        <label>Planning status
+                          <select value={item.planning_status} onChange={(event) => setCalendarItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, planning_status: event.target.value as CalendarItem["planning_status"] } : entry))}>
+                            <option value="backlog">Backlog</option>
+                            <option value="planned">Planned</option>
+                            <option value="in_progress">In progress</option>
+                            <option value="ready">Ready for review</option>
+                            <option value="completed">Completed</option>
+                            <option value="cancelled">Cancelled</option>
+                          </select>
+                        </label>
+                      </div>
+                      <label>Planning notes
+                        <input value={item.planning_notes} maxLength={1000} onChange={(event) => setCalendarItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, planning_notes: event.target.value } : entry))} placeholder="Research, design, review or asset requirements…" />
+                      </label>
+                      <div className="editorial-calendar-item__footer">
+                        <span>{item.draft_status ? "Draft: " + item.draft_status : "No draft generated yet"}</span>
+                        <button type="button" className="button button--small" disabled={calendarBusyId === item.id || (["planned", "in_progress", "ready"].includes(item.planning_status) && !item.planned_date)} onClick={() => void saveCalendarPlan(item)}>
+                          {calendarBusyId === item.id ? "Saving…" : "Save plan"}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
           </>
         )}
       </section>
