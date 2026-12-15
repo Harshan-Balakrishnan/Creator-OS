@@ -23,6 +23,8 @@ def test_quality_check_flags_claims_and_never_claims_fact_verification() -> None
     claim_check = next(item for item in assessment["checks"] if item["id"] == "factual_claims")
     assert claim_check["status"] == "needs_review"
     assert "does not fact-check" in claim_check["message"]
+    check_ids = {item["id"] for item in assessment["checks"]}
+    assert {"call_to_action", "media_rights", "platform_policy"} <= check_ids
 
 
 def test_quality_check_fails_video_without_a_script() -> None:
