@@ -122,3 +122,10 @@ def test_global_creator_workflow_migration_adds_regional_idea_fields_and_calenda
         assert field in sql
     assert "pre_publish" not in sql  # assessments are linked to immutable content versions at runtime
     assert "content_briefs_calendar_idx" in sql
+
+
+def test_editorial_calendar_permission_migration_adds_workspace_editor_update_policy() -> None:
+    sql = (MIGRATIONS_DIR / "0018_editorial_calendar_permissions.sql").read_text(encoding="utf-8")
+    assert "CREATE POLICY content_briefs_update" in sql
+    assert "app.can_edit_workspace(workspace_id)" in sql
+    assert "FOR UPDATE" in sql
