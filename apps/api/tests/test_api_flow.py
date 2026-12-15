@@ -56,12 +56,13 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
             json={
                 "name": "Test Creator Space",
                 "organisation_type": "individual",
-                "default_language": "en",
+                "default_language": "es",
                 "timezone": "Asia/Colombo",
             },
         )
         assert workspace_response.status_code == 201
         workspace_id = workspace_response.json()["workspace"]["id"]
+        assert workspace_response.json()["workspace"]["default_language"] == "es"
 
         brand_payload = {
             "brand_name": "Test Creator Studio",
@@ -145,7 +146,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
                         content_effort="low",
                         content_format="carousel",
                         target_platform="facebook",
-                        language="en",
+                        language="es",
                         hook="Opening your first business? Check these five things first.",
                         timing_reason="Evergreen educational idea based on the saved profile.",
                         source_refs=["not-a-real-evidence-id"],
@@ -173,6 +174,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert idea_generation.status_code == 201, idea_generation.text
         assert len(idea_generation.json()["ideas"]) == 1
         assert idea_generation.json()["ideas"][0]["target_platform"] == "facebook"
+        assert idea_generation.json()["ideas"][0]["language"] == "es"
         assert idea_generation.json()["ideas"][0]["priority_score"] > 0
         assert idea_generation.json()["ideas"][0]["source_refs"] == []
         assert idea_generation.json()["ideas"][0]["evidence_status"] == "evergreen"
@@ -220,11 +222,12 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
                 "topic": "A new product launch for our community",
                 "content_format": "text_post",
                 "target_platform": "facebook",
-                "language": "en",
+                "language": "es",
             },
         )
         assert brief_response.status_code == 201
         assert brief_response.json()["brief"]["status"] == "draft"
+        assert brief_response.json()["brief"]["language"] == "es"
         brief_id = brief_response.json()["brief"]["id"]
 
         planned_date = "2026-12-18"
