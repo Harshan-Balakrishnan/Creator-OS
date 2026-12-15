@@ -40,11 +40,8 @@ def _summarise_evidence(
     evidence_kinds = {evidence.get("evidence_kind") for evidence in referenced_evidence}
     families = set(family_counts)
     if not referenced_evidence:
-        status = (
-            "evergreen"
-            if opportunity_type in {"evergreen", "educational", "seasonal", "community_question"}
-            else "limited"
-        )
+        # An evergreen topic does not itself count as sourced evidence.
+        status = "limited"
     elif len(families) > 1:
         status = "mixed"
     elif "social" in families or "social_aggregate" in evidence_kinds:
