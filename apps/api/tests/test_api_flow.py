@@ -142,7 +142,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
                         opportunity_type="evergreen",
                         risks_and_caveats="Licensing rules vary by location; check official requirements.",
                         regional_relevance="Use Sri Lankan examples for the selected audience.",
-                        perspective_tags=["business", "education", "local_context"],
+                        perspective_tags=["audience", "creator_fit", "geography"],
                         content_effort="low",
                         content_format="carousel",
                         target_platform="facebook",
@@ -179,7 +179,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert idea_generation.json()["ideas"][0]["source_refs"] == []
         assert idea_generation.json()["ideas"][0]["evidence_status"] == "evergreen"
         assert idea_generation.json()["ideas"][0]["audience_problem"]
-        assert idea_generation.json()["ideas"][0]["perspective_tags"] == ["business", "education", "local_context"]
+        assert idea_generation.json()["ideas"][0]["perspective_tags"] == ["audience", "creator_fit", "geography"]
         creator_idea_id = idea_generation.json()["ideas"][0]["id"]
 
         idea_list = client.get(f"/api/v1/ideas?workspace_id={workspace_id}")
