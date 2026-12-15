@@ -109,3 +109,16 @@ def test_world_bank_official_data_source_is_registered() -> None:
     assert "'official_data'" in sql
     assert "official_data_records" in sql
     assert "Latest available year may lag" in sql
+
+
+def test_global_creator_workflow_migration_adds_regional_idea_fields_and_calendar() -> None:
+    sql = (MIGRATIONS_DIR / "0017_global_creator_workflow.sql").read_text(encoding="utf-8")
+    for field in (
+        "audience_regions", "opportunity_type", "perspective_tags", "audience_problem",
+        "unique_angle", "practical_takeaway", "risks_and_caveats", "regional_relevance",
+        "content_effort", "evidence_status", "source_family_counts", "planned_date",
+        "planning_status", "planning_notes",
+    ):
+        assert field in sql
+    assert "pre_publish" not in sql  # assessments are linked to immutable content versions at runtime
+    assert "content_briefs_calendar_idx" in sql
