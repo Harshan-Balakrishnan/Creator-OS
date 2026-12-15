@@ -155,7 +155,7 @@ async def create_brief(
                 "INSERT INTO app.content_briefs "
                 "(id, workspace_id, created_by, objective, topic, content_format, target_platform, language) "
                 "VALUES (:id, :workspace_id, :created_by, :objective, :topic, :content_format, :target_platform, :language) "
-                "RETURNING id, status, created_at"
+                "RETURNING id, objective, topic, content_format, target_platform, language, status, created_at"
             ),
             {
                 "id": brief_id,
@@ -173,6 +173,11 @@ async def create_brief(
     return {
         "brief": {
             "id": str(row["id"]),
+            "objective": row["objective"],
+            "topic": row["topic"],
+            "content_format": row["content_format"],
+            "target_platform": row["target_platform"],
+            "language": row["language"],
             "status": row["status"],
             "created_at": row["created_at"].isoformat(),
             "message": "Your idea has been saved as a private content brief.",
