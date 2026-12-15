@@ -1280,9 +1280,9 @@ export default function StudioPage() {
                 {watchCoverage ? (
                   <>
                     <div className="research-coverage-stats">
-                      <div><strong>{watchCoverage.country_coverage.length}</strong><span>countries/regions shown</span></div>
+                      <div><strong>{watchCoverage.country_coverage.length}</strong><span>source-country labels shown</span></div>
                       <div><strong>{watchCoverage.language_coverage.length}</strong><span>source language labels shown</span></div>
-                      <div><strong>{watchCoverage.unknown_geography_records}</strong><span>records without geography</span></div>
+                      <div><strong>{watchCoverage.unknown_geography_records}</strong><span>records without source-country metadata</span></div>
                       <div><strong>{watchCoverage.unknown_language_records}</strong><span>records without language</span></div>
                     </div>
                     <div className="research-coverage-columns">
@@ -1306,8 +1306,9 @@ export default function StudioPage() {
                 <label>Topics (comma separated, up to 5)
                   <input value={watchTopics} onChange={(event) => setWatchTopics(event.target.value)} placeholder="Artificial intelligence, small business, education" maxLength={500} />
                 </label>
-                <label>Regions (comma separated)
+                <label>Audience-market search context (comma separated)
                   <input value={watchRegions} onChange={(event) => setWatchRegions(event.target.value)} placeholder="global, Sri Lanka, India" maxLength={500} />
+                  <span className="field-hint">These are search context terms, not guaranteed geographic filters. Some sources report publisher country; others have no reliable geography.</span>
                 </label>
                 <label>Research languages (up to 12 two-letter codes)
                   <input value={watchLanguages} onChange={(event) => setWatchLanguages(event.target.value)} placeholder="en, si, ta, hi, ar, fr, es, zh" maxLength={120} />
