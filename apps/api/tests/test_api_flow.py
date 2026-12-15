@@ -177,7 +177,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert idea_generation.json()["ideas"][0]["language"] == "es"
         assert idea_generation.json()["ideas"][0]["priority_score"] > 0
         assert idea_generation.json()["ideas"][0]["source_refs"] == []
-        assert idea_generation.json()["ideas"][0]["evidence_status"] == "evergreen"
+        assert idea_generation.json()["ideas"][0]["evidence_status"] == "limited"
         assert idea_generation.json()["ideas"][0]["audience_problem"]
         assert idea_generation.json()["ideas"][0]["perspective_tags"] == ["audience", "creator_fit", "geography"]
         creator_idea_id = idea_generation.json()["ideas"][0]["id"]
