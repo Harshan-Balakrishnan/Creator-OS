@@ -108,7 +108,7 @@ For each idea, the product should answer:
 ### 3.1 Existing foundation
 
 The current Watchtower has four source families:
-- GDELT multilingual news-index metadata.
+- GDELT multilingual news-index metadata, including publisher-country filtering where a country name is supplied.
 - Bluesky public discussion aggregates.
 - arXiv academic preprint metadata.
 - World Bank official indicator observations.
@@ -136,7 +136,7 @@ This tiering is a proposed editorial framework, not an existing external certifi
 ### 3.3 Research improvements required
 
 - Build a source registry with ownership, source family, country/region coverage, languages, update cadence, access method, licensing/terms, rate limits and retention rules.
-- Add regional and language coverage diagnostics. Report where coverage is missing instead of labelling a search "worldwide".
+- Add regional and language coverage diagnostics. Report where coverage is missing instead of labelling a search "worldwide". Current GDELT country filters target publisher country, not story location; broad region names are query context only. Bluesky and arXiv do not provide reliable geography in the current integration.
 - Detect syndicated copies and near-duplicates before counting corroboration.
 - Preserve exact source URL, title, publisher, source family, country/language metadata, publication/index date and retrieval time.
 - Prefer primary sources for statistics, regulation, medical, legal and financial claims.
