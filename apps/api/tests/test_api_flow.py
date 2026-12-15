@@ -73,7 +73,8 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
             "visual_identity": {
                 "palette": "Forest green and warm cream",
             },
-            "preferred_languages": ["en", "si", "ta"],
+            "preferred_languages": ["en", "si", "ta", "es"],
+            "audience_regions": ["Sri Lanka", "South Asia"],
             "niche": "Practical small-business education",
             "target_audience": "First-time Sri Lankan business owners",
             "creator_goals": ["education", "community"],
@@ -114,6 +115,8 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert brand_update.json()["profile"]["brand_name"] == "Updated Creator Studio"
         assert brand_update.json()["profile"]["niche"] == "Practical small-business education"
         assert brand_update.json()["profile"]["preferred_platforms"] == ["facebook", "instagram"]
+        assert brand_update.json()["profile"]["preferred_languages"] == ["en", "si", "ta", "es"]
+        assert brand_update.json()["profile"]["audience_regions"] == ["Sri Lanka", "South Asia"]
 
         missing_idea_consent = client.post(
             "/api/v1/ideas/generate",
@@ -132,6 +135,14 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
                         concept="Create a simple checklist that helps a first-time owner prepare before opening a small business.",
                         why_it_fits="The creator teaches practical business basics to a beginner audience.",
                         audience_value="The audience gets a short sequence they can save and use.",
+                        audience_problem="First-time owners are unsure what to prepare.",
+                        unique_angle="A simple local-first checklist with a clear sequence.",
+                        practical_takeaway="A checklist the audience can save and complete.",
+                        risks_and_caveats="Licensing rules vary by location; check official requirements.",
+                        regional_relevance="Use Sri Lankan examples for the selected audience.",
+                        opportunity_type="evergreen",
+                        perspective_tags=["business", "education", "local_context"],
+                        content_effort="low",
                         content_format="carousel",
                         target_platform="facebook",
                         language="en",
@@ -164,6 +175,9 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert idea_generation.json()["ideas"][0]["target_platform"] == "facebook"
         assert idea_generation.json()["ideas"][0]["priority_score"] > 0
         assert idea_generation.json()["ideas"][0]["source_refs"] == []
+        assert idea_generation.json()["ideas"][0]["evidence_status"] == "evergreen"
+        assert idea_generation.json()["ideas"][0]["audience_problem"]
+        assert idea_generation.json()["ideas"][0]["perspective_tags"] == ["business", "education", "local_context"]
         creator_idea_id = idea_generation.json()["ideas"][0]["id"]
 
         idea_list = client.get(f"/api/v1/ideas?workspace_id={workspace_id}")
@@ -212,6 +226,28 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert brief_response.status_code == 201
         assert brief_response.json()["brief"]["status"] == "draft"
         brief_id = brief_response.json()["brief"]["id"]
+
+        planned_date = "2026-12-18"
+        plan_response = client.patch(
+            f"/api/v1/editorial/calendar/briefs/{brief_id}",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+            json={
+                "workspace_id": workspace_id,
+                "planned_date": planned_date,
+                "planning_status": "planned",
+                "planning_notes": "Prepare the launch draft and review the visuals.",
+            },
+        )
+        assert plan_response.status_code == 200, plan_response.text
+        assert plan_response.json()["item"]["planned_date"] == planned_date
+        assert plan_response.json()["item"]["planning_status"] == "planned"
+
+        calendar_response = client.get(
+            f"/api/v1/editorial/calendar?workspace_id={workspace_id}&start_date=2026-12-15&end_date=2026-12-31"
+        )
+        assert calendar_response.status_code == 200
+        assert any(item["id"] == brief_id for item in calendar_response.json()["items"])
+        assert "not publishing approval" in calendar_response.json()["publishing_note"]
 
         async def fake_generate_content_draft(**kwargs):
             return AIGenerationResult(
@@ -266,6 +302,16 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert generated_items.json()["items"][0]["metadata"]["generation"]["consent_recorded_at"]
         content_item_id = generated_items.json()["items"][0]["id"]
 
+        quality_response = client.post(
+            f"/api/v1/editorial/content/{content_item_id}/assess?workspace_id={workspace_id}",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+        )
+        assert quality_response.status_code == 200, quality_response.text
+        assert quality_response.json()["version_number"] == 1
+        assert quality_response.json()["human_review_required"] is True
+        assert quality_response.json()["factual_accuracy"] == "not_verified"
+        assert quality_response.json()["result"] == "needs_review"
+
         edit_response = client.patch(
             f"/api/v1/content/items/{content_item_id}",
             headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
@@ -276,6 +322,19 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         )
         assert edit_response.status_code == 200, edit_response.text
         assert edit_response.json()["version"]["version_number"] == 2
+
+        second_quality = client.post(
+            f"/api/v1/editorial/content/{content_item_id}/assess?workspace_id={workspace_id}",
+            headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
+        )
+        assert second_quality.status_code == 200
+        assert second_quality.json()["version_number"] == 2
+
+        quality_history = client.get(
+            f"/api/v1/editorial/content/{content_item_id}/assessments?workspace_id={workspace_id}"
+        )
+        assert quality_history.status_code == 200
+        assert [item["version_number"] for item in quality_history.json()["assessments"]] == [2, 1]
 
         version_response = client.get(
             f"/api/v1/content/items/{content_item_id}/versions"
