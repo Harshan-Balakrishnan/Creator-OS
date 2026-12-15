@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from app.ideas import _summarise_evidence
 from app.idea_provider import (
     AIIdeaGenerationResult,
     CreatorIdea,
@@ -174,3 +175,37 @@ def test_idea_provider_supports_all_research_languages_for_creator_output() -> N
     assert len(LANGUAGES) == 22
     assert {"en", "si", "ta", "es", "fr", "de", "pt", "ar", "hi", "zh", "ja",
             "ko", "ru", "id", "tr", "sw", "bn", "ur", "it", "nl", "vi", "th"} == set(LANGUAGES)
+
+
+def test_evidence_classification_keeps_source_families_distinct() -> None:
+    news_status, news_counts = _summarise_evidence([
+        {"source_family": "news", "evidence_kind": "news_article", "domain": "a.example"},
+        {"source_family": "news", "evidence_kind": "news_article", "domain": "b.example"},
+    ], "timely")
+    assert news_status == "multi_source"
+    assert news_counts == {"news": 2}
+
+    social_status, _ = _summarise_evidence([
+        {"source_family": "social", "evidence_kind": "social_aggregate", "domain": None},
+    ], "timely")
+    assert social_status == "social_signal"
+
+    preprint_status, _ = _summarise_evidence([
+        {"source_family": "academic", "evidence_kind": "research_preprint", "domain": "arxiv.org"},
+    ], "timely")
+    assert preprint_status == "preprint"
+
+    official_status, _ = _summarise_evidence([
+        {"source_family": "official_data", "evidence_kind": "official_data", "domain": "worldbank.org"},
+    ], "data_story")
+    assert official_status == "official_data"
+
+    mixed_status, _ = _summarise_evidence([
+        {"source_family": "news", "evidence_kind": "news_article", "domain": "a.example"},
+        {"source_family": "official_data", "evidence_kind": "official_data", "domain": "worldbank.org"},
+    ], "timely")
+    assert mixed_status == "mixed"
+
+    evergreen_status, evergreen_counts = _summarise_evidence([], "evergreen")
+    assert evergreen_status == "evergreen"
+    assert evergreen_counts == {}
