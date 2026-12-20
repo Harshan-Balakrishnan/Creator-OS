@@ -160,6 +160,17 @@ type AudienceAssessment = {
   public_conversation_refs: number;
   limitations: string;
 };
+type ContentGapAssessment = {
+  relation: string;
+  difference: string;
+  pillar: string | null;
+  history_sample_size: number;
+  matched_history: { ref: string; title: string }[];
+  closest_lexical_title: string | null;
+  originality_cap: number;
+  adjusted_originality: number;
+  limitations: string;
+};
 type CreatorIdea = {
   id: string;
   generation_batch_id: string;
@@ -170,6 +181,7 @@ type CreatorIdea = {
   audience_value: string;
   audience_problem: string;
   audience_assessment?: AudienceAssessment | null;
+  content_gap_assessment?: ContentGapAssessment | null;
   unique_angle: string;
   practical_takeaway: string;
   risks_and_caveats: string;
@@ -1236,6 +1248,18 @@ export default function StudioPage() {
                       <strong>What makes this angle different</strong>
                       <p>{item.unique_angle}</p>
                     </div>
+                    {item.content_gap_assessment && (
+                      <div className="creator-idea__reason">
+                        <strong>Content gap assessment · {item.content_gap_assessment.relation.replaceAll("_", " ")}</strong>
+                        <p>{item.content_gap_assessment.difference}</p>
+                        {item.content_gap_assessment.pillar && <p>Content pillar: {item.content_gap_assessment.pillar}</p>}
+                        <p>Compared with {item.content_gap_assessment.history_sample_size} recent workspace records.</p>
+                        {item.content_gap_assessment.matched_history.map((record) => <p key={record.ref}>Related: {record.title}</p>)}
+                        {item.content_gap_assessment.closest_lexical_title && <p>Closest wording: {item.content_gap_assessment.closest_lexical_title}</p>}
+                        {item.content_gap_assessment.originality_cap < 100 && <p>Originality estimate capped at {item.content_gap_assessment.originality_cap}/100.</p>}
+                        <p className="creator-idea__evidence-note">{item.content_gap_assessment.limitations}</p>
+                      </div>
+                    )}
                     <div className="creator-idea__reason">
                       <strong>Practical takeaway</strong>
                       <p>{item.practical_takeaway}</p>

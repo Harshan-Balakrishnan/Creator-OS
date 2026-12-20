@@ -1,8 +1,8 @@
 """Conservative, versioned editorial ranking; never a fact or reach verifier."""
-import re
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
+from app.content_gap import tokens
 from app.source_reliability import assess_evidence
 
 SCORING_VERSION = "opportunity-v2"
@@ -10,7 +10,7 @@ TIME_DEPENDENT_TYPES = frozenset({"timely", "industry_shift", "data_story"})
 
 
 def title_tokens(title: str) -> set[str]:
-    return set(re.findall(r"\w+", title.casefold()))
+    return set(tokens(title))
 
 
 def repeats_title(title: str, history: Iterable[str]) -> bool:

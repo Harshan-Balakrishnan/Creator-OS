@@ -148,6 +148,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
                             1
                           ]
                         },
+                        gap_plan={"relation": "insufficient_history", "history_refs": [], "pillar_ref": "p1", "difference": "A practical first opening checklist for beginners."},
                         unique_angle="A simple local-first checklist with a clear sequence.",
                         practical_takeaway="A checklist the audience can save and complete.",
                         opportunity_type="evergreen",
@@ -197,6 +198,10 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert assessment["evidence_kinds"] == []
         assert assessment["claim_verification"] == "not_performed"
         assert assessment["components"]["originality"] == 80
+        gap = idea_generation.json()["ideas"][0]["content_gap_assessment"]
+        assert gap["global_originality"] == "not_verified"
+        assert gap["pillar"] == "business basics"
+        assert gap["adjusted_originality"] == 80
         assert idea_generation.json()["ideas"][0]["source_refs"] == []
         assert idea_generation.json()["ideas"][0]["evidence_status"] == "limited"
         assert idea_generation.json()["ideas"][0]["audience_problem"]
@@ -215,6 +220,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert idea_list.json()["ideas"][0]["sources"] == []
         assert idea_list.json()["ideas"][0]["opportunity_assessment"] == assessment
         assert idea_list.json()["ideas"][0]["audience_assessment"] == audience
+        assert idea_list.json()["ideas"][0]["content_gap_assessment"] == gap
 
         save_idea = client.patch(
             f"/api/v1/ideas/{creator_idea_id}?workspace_id={workspace_id}&state=saved",

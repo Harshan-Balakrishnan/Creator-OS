@@ -1,6 +1,10 @@
 import pytest
 
-from app.audience_intelligence import AudiencePlan, build_audience_assessment, clean_reported_questions
+from app.audience_intelligence import (
+    AudiencePlan,
+    build_audience_assessment,
+    clean_reported_questions,
+)
 
 
 def plan(refs):

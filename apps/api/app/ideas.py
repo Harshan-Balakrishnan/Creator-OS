@@ -1,5 +1,4 @@
 import json
-import re
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -13,6 +12,7 @@ from app.ai_provider import AIProviderError
 from app.audience_intelligence import build_audience_assessment, clean_reported_questions
 from app.auth import AuthenticatedUser, get_current_user, require_authenticated_csrf
 from app.config import get_settings
+from app.content_gap import assess_gap, build_gap_context, normalise
 from app.db import engine, set_user_context
 from app.idea_provider import IDEA_PROMPT_VERSION, AIIdeaGenerationResult, generate_creator_ideas
 from app.opportunity_scoring import rank_opportunity, repeats_title
@@ -36,7 +36,7 @@ class GenerateIdeasRequest(BaseModel):
 
 
 def _normalise(value: str) -> str:
-    return " ".join(re.sub(r"[^\w\s]", " ", value.casefold()).split())
+    return normalise(value)
 
 
 def _summarise_evidence(
@@ -100,6 +100,7 @@ def _idea_payload(row) -> dict:
         "priority_score": row["priority_score"],
         "opportunity_assessment": (row["metadata"] or {}).get("opportunity_assessment"),
         "audience_assessment": (row["metadata"] or {}).get("audience_assessment"),
+        "content_gap_assessment": (row["metadata"] or {}).get("content_gap_assessment"),
         "workflow_state": row["workflow_state"],
         "generated_at": row["generated_at"].isoformat(),
         "expires_at": row["expires_at"].isoformat() if row["expires_at"] else None,
@@ -456,16 +457,14 @@ async def generate_personalised_ideas(
     }
     valid_source_ids = set(evidence_by_id)
     seen_titles: set[str] = set()
-    previous_titles = {_normalise(item["title"]) for item in previous_ideas}
-    history_titles = [item["title"] for item in previous_ideas] + [
-        item.get("title") or item.get("topic") or "" for item in recent_content
-    ]
+    gap_context = build_gap_context(recent_content, previous_ideas, profile["content_pillars"])
+    history_titles = [item["title"] for item in gap_context["history"]]
+    batch_history: list[dict] = []
     usable_ideas = []
     for idea in generated.ideas.ideas:
         normalised_title = _normalise(idea.title)
         if (
             normalised_title in seen_titles
-            or normalised_title in previous_titles
             or repeats_title(idea.title, history_titles)
         ):
             continue
@@ -475,8 +474,15 @@ async def generate_personalised_ideas(
             or idea.language not in allowed_languages
         ):
             continue
+        gap = assess_gap(
+            idea.gap_plan, title=idea.title, concept=idea.concept, unique_angle=idea.unique_angle,
+            context=gap_context, batch_history=batch_history, model_originality=idea.originality_score,
+        )
+        if gap["duplicate"]:
+            continue
         seen_titles.add(normalised_title)
         history_titles.append(idea.title)
+        batch_history.append({"ref": f"b{len(batch_history) + 1}", "title": idea.title, "angle": idea.concept})
         source_refs = [ref for ref in idea.source_refs if ref in valid_source_ids][:8]
         referenced_evidence = [evidence_by_id[ref] for ref in source_refs]
         evidence_status, family_counts = _summarise_evidence(
@@ -485,7 +491,7 @@ async def generate_personalised_ideas(
         assessment = rank_opportunity(
             relevance=idea.relevance_score,
             audience_value=idea.audience_value_score,
-            originality=idea.originality_score,
+            originality=gap["adjusted_originality"],
             freshness=idea.freshness_score,
             effort=idea.content_effort,
             opportunity_type=idea.opportunity_type,
@@ -504,13 +510,14 @@ async def generate_personalised_ideas(
                 "priority_score": priority_score,
                 "opportunity_assessment": assessment,
                 "audience_assessment": audience_assessment,
+                "content_gap_assessment": gap,
             }
         )
     if not usable_ideas:
         await _mark_generation_failed(payload.workspace_id, user.id)
         raise HTTPException(
             status_code=502,
-            detail="The generated suggestions did not match your saved platform, format and language preferences. Please review your profile and try again.",
+            detail="No generated suggestions passed your saved preferences and originality checks. Please review your profile and try again.",
         )
 
     batch_id = uuid4()
@@ -527,6 +534,7 @@ async def generate_personalised_ideas(
             metadata = {
                 "opportunity_assessment": entry["opportunity_assessment"],
                 "audience_assessment": entry["audience_assessment"],
+                "content_gap_assessment": entry["content_gap_assessment"],
                 "generation": {
                     "provider": "openai",
                     "model": generated.model,
@@ -626,6 +634,7 @@ async def generate_personalised_ideas(
                     "priority_score": entry["priority_score"],
                     "opportunity_assessment": entry["opportunity_assessment"],
                     "audience_assessment": entry["audience_assessment"],
+                    "content_gap_assessment": entry["content_gap_assessment"],
                     "workflow_state": "suggested",
                 }
             )
@@ -746,6 +755,7 @@ async def convert_idea_to_brief(
             "origin_idea_id": str(idea_id),
             "audience_problem": idea["audience_problem"],
             "audience_assessment": (idea["metadata"] or {}).get("audience_assessment"),
+            "content_gap_assessment": (idea["metadata"] or {}).get("content_gap_assessment"),
             "unique_angle": idea["unique_angle"],
             "practical_takeaway": idea["practical_takeaway"],
             "risks_and_caveats": idea["risks_and_caveats"],

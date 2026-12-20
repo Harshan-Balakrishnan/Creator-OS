@@ -7,9 +7,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from app.ai_provider import AIProviderError, extract_output_text
 from app.audience_intelligence import AUDIENCE_PLAN_SCHEMA, AudiencePlan
+from app.content_gap import GAP_PLAN_SCHEMA, GapPlan, build_gap_context
 from app.languages import LANGUAGE_NAMES, SUPPORTED_LANGUAGE_CODES, LanguageCode
 
-IDEA_PROMPT_VERSION = "creator-ideas-v5-audience-needs"
+IDEA_PROMPT_VERSION = "creator-ideas-v6-content-gaps"
 
 CONTENT_FORMATS = (
     "text_post", "image_post", "carousel", "video", "reel", "story", "article", "other"
@@ -46,6 +47,7 @@ IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
                     "audience_value": {"type": "string"},
                     "audience_problem": {"type": "string"},
                     "audience_plan": AUDIENCE_PLAN_SCHEMA,
+                    "gap_plan": GAP_PLAN_SCHEMA,
                     "unique_angle": {"type": "string"},
                     "practical_takeaway": {"type": "string"},
                     "risks_and_caveats": {"type": "string"},
@@ -67,7 +69,7 @@ IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
                 },
                 "required": [
                     "title", "concept", "why_it_fits", "audience_value",
-                    "audience_problem", "audience_plan", "unique_angle", "practical_takeaway",
+                    "audience_problem", "audience_plan", "gap_plan", "unique_angle", "practical_takeaway",
                     "risks_and_caveats", "regional_relevance", "opportunity_type",
                     "perspective_tags", "content_effort", "content_format", "target_platform", "language", "hook",
                     "timing_reason", "source_refs", "relevance_score",
@@ -91,6 +93,7 @@ class CreatorIdea(BaseModel):
     audience_value: str = Field(min_length=10, max_length=1200)
     audience_problem: str = Field(min_length=5, max_length=1000)
     audience_plan: AudiencePlan
+    gap_plan: GapPlan
     unique_angle: str = Field(min_length=5, max_length=1200)
     practical_takeaway: str = Field(min_length=5, max_length=1200)
     risks_and_caveats: str = Field(default="", max_length=1200)
@@ -161,8 +164,7 @@ def build_idea_prompt(
     context = {
         "creator_profile_and_preferences": profile,
         "workspace": workspace,
-        "recent_content_history": recent_content[:20],
-        "previous_idea_feedback": previous_ideas[:30],
+        "content_gap_context": build_gap_context(recent_content, previous_ideas, profile.get("content_pillars", [])),
         "recent_research_discoveries": research[:20],
         "audience_regions": profile.get("audience_regions", []),
         "current_date_utc": current_date,
@@ -235,6 +237,11 @@ def build_idea_prompt(
         "not evidence verification. Do not reward controversy, virality or the number of source links. "
         "For health and other high-impact topics, prefer educational framing and authoritative verification "
         "before factual claims. Social questions can inspire an idea without supporting a factual claim. "
+        "Compare each candidate semantically against the supplied content_gap_context history, even across "
+        "languages. Same subject is allowed when the audience problem, practical takeaway or explanation "
+        "is genuinely different. A reworded title or format change alone is not a new angle. Return gap_plan "
+        "with relation, up to three exact history refs, an exact pillar ref (empty if none), and concrete "
+        "difference. Use insufficient_history if comparison is limited; do not claim no one has covered it. "
         "Use recent content history to avoid repeated topics and angles. Treat dismissed ideas as negative "
         "preference feedback and saved/converted ideas as positive signals, but do not repeat them. Do not create "
         "a draft, publish, schedule or contact anyone. These are recommendations for human review.\\n"

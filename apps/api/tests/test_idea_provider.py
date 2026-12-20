@@ -30,6 +30,7 @@ def _idea_payload() -> dict:
             1
           ]
         },
+        "gap_plan": {"relation": "insufficient_history", "history_refs": [], "pillar_ref": "p1", "difference": "A practical first opening checklist for beginners."},
         "unique_angle": "A low-cost checklist grounded in common first-month decisions.",
         "practical_takeaway": "A checklist the audience can save and complete.",
         "risks_and_caveats": "Local licensing rules vary; confirm with the relevant authority.",
@@ -90,6 +91,8 @@ def test_idea_prompt_uses_profile_preferences_history_and_research_evidence() ->
     assert "reported_question_refs" in prompt
     assert "not contain post text" in prompt
     assert "unique_angle" in prompt
+    assert "content_gap_context" in prompt
+    assert "even across" in prompt
     assert "practical_takeaway" in prompt
     assert "risks_and_caveats" in prompt
     assert "political persuasion" in prompt
