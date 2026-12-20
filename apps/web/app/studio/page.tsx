@@ -149,6 +149,17 @@ type BrandProfile = {
   preferred_formats: string[];
   avoid_topics: string[];
 };
+type AudienceAssessment = {
+  need: string;
+  question: string;
+  desired_outcome: string;
+  respectful_approach: string;
+  validation_question: string;
+  basis: string;
+  reported_questions_referenced: number;
+  public_conversation_refs: number;
+  limitations: string;
+};
 type CreatorIdea = {
   id: string;
   generation_batch_id: string;
@@ -158,6 +169,7 @@ type CreatorIdea = {
   why_it_fits: string;
   audience_value: string;
   audience_problem: string;
+  audience_assessment?: AudienceAssessment | null;
   unique_angle: string;
   practical_takeaway: string;
   risks_and_caveats: string;
@@ -392,6 +404,7 @@ export default function StudioPage() {
   const [loadingCreatorIdeas, setLoadingCreatorIdeas] = useState(false);
   const [generatingCreatorIdeas, setGeneratingCreatorIdeas] = useState(false);
   const [ideaConsent, setIdeaConsent] = useState(false);
+  const [reportedQuestions, setReportedQuestions] = useState("");
   const [ideaMessage, setIdeaMessage] = useState("");
   const [updatingIdeaId, setUpdatingIdeaId] = useState<string | null>(null);
   const [watchSettings, setWatchSettings] = useState<IntelligenceSettings | null>(null);
@@ -578,6 +591,11 @@ export default function StudioPage() {
       setIdeaMessage("Add your niche and target audience to Brand memory first.");
       return;
     }
+    const questions = reportedQuestions.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+    if (questions.length > 5 || questions.some((value) => value.length > 300)) {
+      setIdeaMessage("Enter up to five anonymised audience questions, each at most 300 characters.");
+      return;
+    }
     setGeneratingCreatorIdeas(true);
     setIdeaMessage("");
     try {
@@ -585,7 +603,7 @@ export default function StudioPage() {
         "/ideas/generate",
         {
           method: "POST",
-          body: JSON.stringify({ workspace_id: selectedWorkspace, consent: true, count: 5 }),
+          body: JSON.stringify({ workspace_id: selectedWorkspace, consent: true, count: 5, reported_questions: questions }),
         },
       );
       await loadCreatorIdeas(selectedWorkspace);
@@ -753,6 +771,7 @@ export default function StudioPage() {
   async function selectWorkspace(workspaceId: string) {
     setAiConsent(false);
     setIdeaConsent(false);
+    setReportedQuestions("");
     setIdeaMessage("");
     setCreatorIdeas([]);
     setBrandNiche("");
@@ -1151,10 +1170,14 @@ export default function StudioPage() {
               <p className="brand-memory-intro">
                 You do not need to enter a topic. Creator OS uses your niche, audience, goals, content pillars, platform and language preferences, recent drafts and available research to recommend what to create next.
               </p>
+              <label>Optional: audience questions you have actually received
+                <textarea className="brand-textarea" rows={4} maxLength={1520} disabled={generatingCreatorIdeas} value={reportedQuestions} onChange={(event) => { setReportedQuestions(event.target.value); setIdeaConsent(false); }} placeholder="One anonymised, paraphrased question per line (up to five)." />
+                <span className="field-hint">Do not include names, handles, contact details, personal health information or private messages. Questions are sent with this generation; generated ideas may reflect them. Leave blank to generate profile-based hypotheses.</span>
+              </label>
               <label className="ai-consent">
                 <input type="checkbox" checked={ideaConsent} onChange={(event) => setIdeaConsent(event.target.checked)} />
                 <span>
-                  I agree to send my saved creator profile, preferences, recent content history and available research headlines to OpenAI to generate personalised ideas. Ideas remain private and are never published automatically.
+                  I agree to send my saved creator profile, preferences, recent content history, available research headlines and any optional anonymised audience questions entered above to OpenAI to generate personalised ideas. Ideas remain private and are never published automatically.
                 </span>
               </label>
               <div className="create-card__footer">
@@ -1195,9 +1218,20 @@ export default function StudioPage() {
                       <p>{item.audience_value}</p>
                     </div>
                     <div className="creator-idea__reason">
-                      <strong>Audience problem</strong>
+                      <strong>Proposed audience problem</strong>
                       <p>{item.audience_problem}</p>
                     </div>
+                    {item.audience_assessment && (
+                      <div className="creator-idea__reason">
+                        <strong>Audience need hypothesis · {item.audience_assessment.need.replaceAll("_", " ")}</strong>
+                        <p>{item.audience_assessment.question}</p>
+                        <p><strong>Intended outcome:</strong> {item.audience_assessment.desired_outcome}</p>
+                        <p><strong>Respectful approach:</strong> {item.audience_assessment.respectful_approach}</p>
+                        <p><strong>Optional feedback question:</strong> {item.audience_assessment.validation_question}</p>
+                        <p className="creator-idea__evidence-note">{item.audience_assessment.reported_questions_referenced ? item.audience_assessment.reported_questions_referenced + " creator-reported question(s) referenced" : "Profile-based hypothesis"} · {item.audience_assessment.public_conversation_refs} public conversation reference(s) · Audience demand not measured.</p>
+                        <p className="creator-idea__evidence-note">{item.audience_assessment.limitations}</p>
+                      </div>
+                    )}
                     <div className="creator-idea__reason">
                       <strong>What makes this angle different</strong>
                       <p>{item.unique_angle}</p>

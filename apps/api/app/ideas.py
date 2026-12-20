@@ -6,10 +6,11 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 
 from app.ai_provider import AIProviderError
+from app.audience_intelligence import build_audience_assessment, clean_reported_questions
 from app.auth import AuthenticatedUser, get_current_user, require_authenticated_csrf
 from app.config import get_settings
 from app.db import engine, set_user_context
@@ -26,6 +27,12 @@ class GenerateIdeasRequest(BaseModel):
     workspace_id: UUID
     consent: Literal[True]
     count: int = Field(default=5, ge=3, le=8)
+    reported_questions: list[str] = Field(default_factory=list, max_length=5)
+
+    @field_validator("reported_questions")
+    @classmethod
+    def validate_reported_questions(cls, values: list[str]) -> list[str]:
+        return clean_reported_questions(values)
 
 
 def _normalise(value: str) -> str:
@@ -92,6 +99,7 @@ def _idea_payload(row) -> dict:
         "confidence_score": row["confidence_score"],
         "priority_score": row["priority_score"],
         "opportunity_assessment": (row["metadata"] or {}).get("opportunity_assessment"),
+        "audience_assessment": (row["metadata"] or {}).get("audience_assessment"),
         "workflow_state": row["workflow_state"],
         "generated_at": row["generated_at"].isoformat(),
         "expires_at": row["expires_at"].isoformat() if row["expires_at"] else None,
@@ -403,6 +411,11 @@ async def generate_personalised_ideas(
             )
 
     consented_at = datetime.now(UTC).isoformat()
+    # Request-scoped notes only; never persist the raw list in idea metadata.
+    profile = {**profile, "creator_reported_questions": [
+        {"ref": index, "question": question}
+        for index, question in enumerate(payload.reported_questions, start=1)
+    ]}
     try:
         generated: AIIdeaGenerationResult = await generate_creator_ideas(
             profile=profile,
@@ -479,6 +492,9 @@ async def generate_personalised_ideas(
             evidence=referenced_evidence,
         )
         priority_score = assessment["priority"]
+        audience_assessment = build_audience_assessment(
+            idea.audience_plan, reported_questions=payload.reported_questions, evidence=referenced_evidence,
+        )
         usable_ideas.append(
             {
                 "idea": idea,
@@ -487,6 +503,7 @@ async def generate_personalised_ideas(
                 "evidence_status": evidence_status,
                 "priority_score": priority_score,
                 "opportunity_assessment": assessment,
+                "audience_assessment": audience_assessment,
             }
         )
     if not usable_ideas:
@@ -509,13 +526,14 @@ async def generate_personalised_ideas(
             idea_id = uuid4()
             metadata = {
                 "opportunity_assessment": entry["opportunity_assessment"],
+                "audience_assessment": entry["audience_assessment"],
                 "generation": {
                     "provider": "openai",
                     "model": generated.model,
                     "prompt_version": IDEA_PROMPT_VERSION,
                     "response_id": generated.response_id,
                     "consent_recorded_at": consented_at,
-                    "consent_notice_version": "creator-ideas-v1",
+                    "consent_notice_version": "creator-ideas-v2-audience-questions",
                     "generated_at": generated_at.isoformat(),
                     "usage": {
                         "input_tokens": generated.input_tokens,
@@ -607,6 +625,7 @@ async def generate_personalised_ideas(
                     "confidence_score": idea.confidence_score,
                     "priority_score": entry["priority_score"],
                     "opportunity_assessment": entry["opportunity_assessment"],
+                    "audience_assessment": entry["audience_assessment"],
                     "workflow_state": "suggested",
                 }
             )
@@ -686,7 +705,7 @@ async def convert_idea_to_brief(
                 "SELECT title, concept, audience_value, why_it_fits, content_format, "
                 "target_platform, language, workflow_state, audience_problem, unique_angle, "
                 "practical_takeaway, risks_and_caveats, regional_relevance, opportunity_type, "
-                "perspective_tags, hook, timing_reason, evidence_status, source_refs, expires_at "
+                "perspective_tags, hook, timing_reason, evidence_status, source_refs, expires_at, metadata "
                 "FROM app.creator_ideas WHERE id = :idea_id AND workspace_id = :workspace_id "
                 "FOR UPDATE"
             ),
@@ -726,6 +745,7 @@ async def convert_idea_to_brief(
         research_context = {
             "origin_idea_id": str(idea_id),
             "audience_problem": idea["audience_problem"],
+            "audience_assessment": (idea["metadata"] or {}).get("audience_assessment"),
             "unique_angle": idea["unique_angle"],
             "practical_takeaway": idea["practical_takeaway"],
             "risks_and_caveats": idea["risks_and_caveats"],
