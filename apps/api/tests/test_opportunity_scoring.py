@@ -1,4 +1,24 @@
+from datetime import UTC, datetime
+
 from app.opportunity_scoring import rank_opportunity, repeats_title
+
+NOW = datetime(2026, 12, 20, tzinfo=UTC)
+
+
+def evidence_for(kind):
+    providers = {
+        "news_article": ("gdelt_doc", "example.org", "/article"),
+        "research_preprint": ("arxiv_api", "arxiv.org", "/abs/2612.12345"),
+        "social_aggregate": ("bluesky_public", "bsky.app", "/search?q=example"),
+        "official_data": ("worldbank_api", "api.worldbank.org", "/v2/country/LKA/indicator/FP.CPI.TOTL.ZG"),
+    }
+    provider, domain, path = providers[kind]
+    return {
+        "provider_key": provider, "evidence_kind": kind, "domain": domain,
+        "url": f"https://{domain}{path}", "indexed_at": NOW.isoformat(),
+        "metadata": {"data_year": "2024", "value": 2.1, "indicator_id": "FP.CPI.TOTL.ZG",
+                     "country_or_region_code": "LKA"},
+    }
 
 
 def assess(kind=None, opportunity_type="timely", **overrides):
@@ -9,7 +29,8 @@ def assess(kind=None, opportunity_type="timely", **overrides):
         "freshness": 100,
         "effort": "low",
         "opportunity_type": opportunity_type,
-        "evidence": [{"evidence_kind": kind}] if kind else [],
+        "evidence": [evidence_for(kind)] if kind else [],
+        "now": NOW,
     }
     return rank_opportunity(**(inputs | overrides))
 
@@ -60,3 +81,9 @@ def test_title_check_detects_lexical_repetition_not_general_topic_similarity():
     assert not repeats_title("Mental compulsions in everyday life", [
         "How to tolerate uncertainty",
     ])
+
+
+def test_old_or_unknown_news_cannot_unlock_timely_priority():
+    for date in ("2025-12-20T00:00:00Z", None, "2027-01-01T00:00:00Z"):
+        record = evidence_for("news_article") | {"indexed_at": date}
+        assert assess(evidence=[record])["priority"] == 59

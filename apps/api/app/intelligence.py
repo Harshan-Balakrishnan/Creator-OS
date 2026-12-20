@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.auth import AuthenticatedUser, get_current_user, require_authenticated_csrf
 from app.db import engine, set_user_context
 from app.languages import LanguageCode
+from app.source_reliability import assess_evidence
 
 router = APIRouter(prefix="/api/v1/intelligence", tags=["global intelligence"])
 
@@ -219,6 +220,7 @@ async def list_items(
         "provider_name": row["provider_name"], "source_family": row["source_family"],
         "provider_type": row["provider_type"], "source_families": row["source_families"],
         "evidence": row["evidence"] or [],
+        "source_reliability": assess_evidence(row["evidence"] or [], now=datetime.now(UTC)),
     } for row in rows]}
 
 

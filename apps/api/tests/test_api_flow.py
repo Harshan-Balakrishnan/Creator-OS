@@ -179,7 +179,9 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert idea_generation.json()["ideas"][0]["language"] == "es"
         assert idea_generation.json()["ideas"][0]["priority_score"] > 0
         assessment = idea_generation.json()["ideas"][0]["opportunity_assessment"]
-        assert assessment["version"] == "opportunity-v1"
+        assert assessment["version"] == "opportunity-v2"
+        assert assessment["source_reliability"]["consistent_records"] == 0
+        assert assessment["source_reliability"]["claim_verification"] == "not_performed"
         assert assessment["evidence_kinds"] == []
         assert assessment["claim_verification"] == "not_performed"
         assert assessment["components"]["originality"] == 80

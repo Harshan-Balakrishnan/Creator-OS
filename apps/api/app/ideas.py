@@ -315,6 +315,7 @@ async def list_creator_ideas(
                 "  SELECT jsonb_agg(jsonb_build_object("
                 "    'id', e.id::text, 'title', e.title, 'url', e.article_url, "
                 "    'domain', e.source_domain, 'provider_name', p.display_name, "
+                "    'provider_key', e.provider_key, "
                 "    'source_family', p.source_family, 'evidence_kind', e.evidence_kind, "
                 "    'source_country', e.source_country, 'source_language', e.source_language, "
                 "    'metadata', e.metadata, 'indexed_at', e.indexed_at"

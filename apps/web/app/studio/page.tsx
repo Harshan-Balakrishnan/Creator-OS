@@ -100,6 +100,15 @@ type IntelligenceEvidence = {
   metadata?: Record<string, unknown>;
   indexed_at: string | null;
 };
+type SourceReliability = {
+  consistent_records: number;
+  inconsistent_records: number;
+  news_publisher_domains: number;
+  possible_syndicated_headlines: number;
+  recent_news_leads: number;
+  recent_preprint_leads: number;
+  usable_official_observations: number;
+};
 type IntelligenceItem = {
   id: string;
   title: string;
@@ -115,6 +124,7 @@ type IntelligenceItem = {
   source_families: string[];
   provider_type: string;
   evidence: IntelligenceEvidence[];
+  source_reliability?: SourceReliability;
 };
 type BrandProfile = {
   brand_name: string;
@@ -166,11 +176,23 @@ type CreatorIdea = {
     source_type_gate: string;
     claim_verification: string;
     priority_cap: number | null;
+    source_reliability?: SourceReliability;
   } | null;
   workflow_state: "suggested" | "saved" | "dismissed" | "converted";
   generated_at: string;
   expires_at: string | null;
 };
+
+function SourceReliabilityNote({ assessment }: { assessment: SourceReliability }) {
+  return (
+    <div className="creator-idea__evidence-note">
+      <strong>Source metadata assessment — claims not verified</strong>
+      <p>{assessment.consistent_records} consistent record(s) · {assessment.inconsistent_records} inconsistent record(s) · {assessment.recent_news_leads} recent news index record(s) · {assessment.recent_preprint_leads} recent preprint(s) · {assessment.usable_official_observations} usable historical indicator(s).</p>
+      <p>{assessment.news_publisher_domains} reported publisher domain(s); independent corroboration not established.</p>
+      {assessment.possible_syndicated_headlines > 0 && <p>Possible syndication: {assessment.possible_syndicated_headlines} matching headline(s) across publisher domains.</p>}
+    </div>
+  );
+}
 
 function parsePreferenceList(value: string, lowercase = false, maxItems = 20): string[] {
   const entries = value.split(/[,\n]/).map((entry) => entry.trim()).filter(Boolean);
@@ -1206,8 +1228,9 @@ export default function StudioPage() {
                       <span>{item.language.toUpperCase()}</span>
                     </div>
                     {item.opportunity_assessment?.source_type_gate === "limited" && (
-                      <p className="creator-idea__evidence-note">Priority capped: this time-dependent idea lacks the required source type. Verify before using it as a current factual claim.</p>
+                      <p className="creator-idea__evidence-note">Priority capped: this time-dependent idea lacks qualifying recent source metadata or a usable historical indicator. Verify before using it as a factual claim.</p>
                     )}
+                    {item.opportunity_assessment?.source_reliability && <SourceReliabilityNote assessment={item.opportunity_assessment.source_reliability} />}
                     {item.sources.length > 0 && (
                       <div className="creator-idea__sources">
                         <strong>Evidence and discovery references</strong>
@@ -1364,7 +1387,7 @@ export default function StudioPage() {
                     <article className="watch-item" key={item.id}>
                       <div className="watch-item__body">
                         <h4>{item.title}</h4>
-                        <p>{item.topic} · {item.provider_name} · {item.source_count} independent news publisher domain(s) · {item.evidence_status === "multi_source" ? "Multiple news domains found" : "No multi-publisher corroboration"}</p>
+                        <p>{item.topic} · {item.provider_name} · {item.source_count} reported news publisher domain(s) · Independent corroboration not established</p>
                         <p className="watch-item__caveat">
                           {[
                             ...(item.source_families.includes("news") ? ["News headlines are discovery leads, not fact verification"] : []),
@@ -1373,6 +1396,7 @@ export default function StudioPage() {
                             ...(item.source_families.includes("official_data") ? ["Official indicator data is historical or periodic; latest year may lag and definitions can vary"] : []),
                           ].join(" · ") || "Source metadata only; independently verify important claims"}
                         </p>
+                        {item.source_reliability && <SourceReliabilityNote assessment={item.source_reliability} />}
                         {item.evidence.slice(0, 4).map((evidence) => (
                           <a key={evidence.url} href={evidence.url} target="_blank" rel="noreferrer">
                             {evidence.provider_name || evidence.domain} · {(evidence.evidence_kind || "source").replaceAll("_", " ")}
