@@ -20,6 +20,17 @@ def _idea_payload() -> dict:
         "why_it_fits": "The creator teaches practical small-business skills to a beginner audience.",
         "audience_value": "The audience receives a simple sequence they can save and use.",
         "audience_problem": "New owners are unsure what to prepare before opening.",
+        "audience_plan": {
+          "need": "practical_action",
+          "question": "What should I prepare before opening?",
+          "desired_outcome": "Identify useful preparation steps.",
+          "respectful_approach": "Offer a practical checklist without pressure.",
+          "validation_question": "Which checklist topic would be most useful?",
+          "reported_question_refs": [
+            1
+          ]
+        },
+        "gap_plan": {"relation": "insufficient_history", "history_refs": [], "pillar_ref": "p1", "difference": "A practical first opening checklist for beginners."},
         "unique_angle": "A low-cost checklist grounded in common first-month decisions.",
         "practical_takeaway": "A checklist the audience can save and complete.",
         "risks_and_caveats": "Local licensing rules vary; confirm with the relevant authority.",
@@ -36,6 +47,8 @@ def _idea_payload() -> dict:
         "relevance_score": 94,
         "freshness_score": 62,
         "confidence_score": 91,
+        "audience_value_score": 88,
+        "originality_score": 80,
     }
 
 
@@ -74,7 +87,12 @@ def test_idea_prompt_uses_profile_preferences_history_and_research_evidence() ->
     assert "customer service" in prompt
     assert "South Asia" in prompt
     assert "audience_problem" in prompt
+    assert "audience needs as hypotheses" in prompt
+    assert "reported_question_refs" in prompt
+    assert "not contain post text" in prompt
     assert "unique_angle" in prompt
+    assert "content_gap_context" in prompt
+    assert "even across" in prompt
     assert "practical_takeaway" in prompt
     assert "risks_and_caveats" in prompt
     assert "political persuasion" in prompt

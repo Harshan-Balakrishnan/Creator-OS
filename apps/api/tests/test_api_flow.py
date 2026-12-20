@@ -127,6 +127,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert missing_idea_consent.status_code == 422
 
         async def fake_generate_creator_ideas(**kwargs):
+            assert kwargs["profile"]["creator_reported_questions"] == [{"ref": 1, "question": "What should I prepare before opening?"}]
             assert kwargs["profile"]["niche"] == "Practical small-business education"
             assert kwargs["profile"]["target_audience"] == "First-time Sri Lankan business owners"
             return AIIdeaGenerationResult(
@@ -137,6 +138,17 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
                         why_it_fits="The creator teaches practical business basics to a beginner audience.",
                         audience_value="The audience gets a short sequence they can save and use.",
                         audience_problem="First-time owners are unsure what to prepare.",
+                        audience_plan={
+                          "need": "practical_action",
+                          "question": "What should I prepare before opening?",
+                          "desired_outcome": "Identify useful preparation steps.",
+                          "respectful_approach": "Offer a practical checklist without pressure.",
+                          "validation_question": "Which checklist topic would be most useful?",
+                          "reported_question_refs": [
+                            1
+                          ]
+                        },
+                        gap_plan={"relation": "insufficient_history", "history_refs": [], "pillar_ref": "p1", "difference": "A practical first opening checklist for beginners."},
                         unique_angle="A simple local-first checklist with a clear sequence.",
                         practical_takeaway="A checklist the audience can save and complete.",
                         opportunity_type="evergreen",
@@ -153,6 +165,8 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
                         relevance_score=94,
                         freshness_score=62,
                         confidence_score=91,
+                        audience_value_score=88,
+                        originality_score=80,
                     )
                 ]),
                 response_id="resp_test_creator_ideas",
@@ -169,17 +183,34 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         idea_generation = client.post(
             "/api/v1/ideas/generate",
             headers={"X-CSRF-Token": client.cookies.get("creator_os_csrf", "")},
-            json={"workspace_id": workspace_id, "consent": True, "count": 5},
+            json={"workspace_id": workspace_id, "consent": True, "count": 5,
+                  "reported_questions": ["What should I prepare before opening?"]},
         )
         assert idea_generation.status_code == 201, idea_generation.text
         assert len(idea_generation.json()["ideas"]) == 1
         assert idea_generation.json()["ideas"][0]["target_platform"] == "facebook"
         assert idea_generation.json()["ideas"][0]["language"] == "es"
         assert idea_generation.json()["ideas"][0]["priority_score"] > 0
+        assessment = idea_generation.json()["ideas"][0]["opportunity_assessment"]
+        assert assessment["version"] == "opportunity-v2"
+        assert assessment["source_reliability"]["consistent_records"] == 0
+        assert assessment["source_reliability"]["claim_verification"] == "not_performed"
+        assert assessment["evidence_kinds"] == []
+        assert assessment["claim_verification"] == "not_performed"
+        assert assessment["components"]["originality"] == 80
+        gap = idea_generation.json()["ideas"][0]["content_gap_assessment"]
+        assert gap["global_originality"] == "not_verified"
+        assert gap["pillar"] == "business basics"
+        assert gap["adjusted_originality"] == 80
         assert idea_generation.json()["ideas"][0]["source_refs"] == []
         assert idea_generation.json()["ideas"][0]["evidence_status"] == "limited"
         assert idea_generation.json()["ideas"][0]["audience_problem"]
         assert idea_generation.json()["ideas"][0]["perspective_tags"] == ["audience", "creator_fit", "geography"]
+        audience = idea_generation.json()["ideas"][0]["audience_assessment"]
+        assert audience["basis"] == "creator_reported_question_hypothesis"
+        assert audience["reported_questions_referenced"] == 1
+        assert audience["audience_demand"] == "not_measured"
+        assert audience["psychological_traits"] == "not_assessed"
         creator_idea_id = idea_generation.json()["ideas"][0]["id"]
 
         idea_list = client.get(f"/api/v1/ideas?workspace_id={workspace_id}")
@@ -187,6 +218,9 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert len(idea_list.json()["ideas"]) == 1
         assert idea_list.json()["ideas"][0]["workflow_state"] == "suggested"
         assert idea_list.json()["ideas"][0]["sources"] == []
+        assert idea_list.json()["ideas"][0]["opportunity_assessment"] == assessment
+        assert idea_list.json()["ideas"][0]["audience_assessment"] == audience
+        assert idea_list.json()["ideas"][0]["content_gap_assessment"] == gap
 
         save_idea = client.patch(
             f"/api/v1/ideas/{creator_idea_id}?workspace_id={workspace_id}&state=saved",
@@ -418,6 +452,11 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert watch_coverage.status_code == 200
         assert watch_coverage.json()["total_records"] == 0
         assert watch_coverage.json()["country_coverage"] == []
+        assert watch_coverage.json()["market_coverage_window_days"] == 30
+        scope = watch_coverage.json()["research_scope_coverage"]
+        assert scope["markets"][0]["status"] == "global_scope"
+        assert scope["markets"][1]["status"] == "no_matching_metadata"
+        assert len(scope["languages"]) == 6
         assert "not proof of exhaustive worldwide coverage" in watch_coverage.json()["coverage_note"]
 
         logout_response = client.post(

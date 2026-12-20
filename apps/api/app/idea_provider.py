@@ -6,9 +6,11 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.ai_provider import AIProviderError, extract_output_text
+from app.audience_intelligence import AUDIENCE_PLAN_SCHEMA, AudiencePlan
+from app.content_gap import GAP_PLAN_SCHEMA, GapPlan, build_gap_context
 from app.languages import LANGUAGE_NAMES, SUPPORTED_LANGUAGE_CODES, LanguageCode
 
-IDEA_PROMPT_VERSION = "creator-ideas-v3-global-opportunity"
+IDEA_PROMPT_VERSION = "creator-ideas-v6-content-gaps"
 
 CONTENT_FORMATS = (
     "text_post", "image_post", "carousel", "video", "reel", "story", "article", "other"
@@ -44,6 +46,8 @@ IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
                     "why_it_fits": {"type": "string"},
                     "audience_value": {"type": "string"},
                     "audience_problem": {"type": "string"},
+                    "audience_plan": AUDIENCE_PLAN_SCHEMA,
+                    "gap_plan": GAP_PLAN_SCHEMA,
                     "unique_angle": {"type": "string"},
                     "practical_takeaway": {"type": "string"},
                     "risks_and_caveats": {"type": "string"},
@@ -60,14 +64,16 @@ IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
                     "relevance_score": {"type": "integer", "minimum": 0, "maximum": 100},
                     "freshness_score": {"type": "integer", "minimum": 0, "maximum": 100},
                     "confidence_score": {"type": "integer", "minimum": 0, "maximum": 100},
+                    "audience_value_score": {"type": "integer", "minimum": 0, "maximum": 100},
+                    "originality_score": {"type": "integer", "minimum": 0, "maximum": 100},
                 },
                 "required": [
                     "title", "concept", "why_it_fits", "audience_value",
-                    "audience_problem", "unique_angle", "practical_takeaway",
+                    "audience_problem", "audience_plan", "gap_plan", "unique_angle", "practical_takeaway",
                     "risks_and_caveats", "regional_relevance", "opportunity_type",
                     "perspective_tags", "content_effort", "content_format", "target_platform", "language", "hook",
                     "timing_reason", "source_refs", "relevance_score",
-                    "freshness_score", "confidence_score",
+                    "freshness_score", "confidence_score", "audience_value_score", "originality_score",
                 ],
                 "additionalProperties": False,
             },
@@ -86,6 +92,8 @@ class CreatorIdea(BaseModel):
     why_it_fits: str = Field(min_length=10, max_length=1200)
     audience_value: str = Field(min_length=10, max_length=1200)
     audience_problem: str = Field(min_length=5, max_length=1000)
+    audience_plan: AudiencePlan
+    gap_plan: GapPlan
     unique_angle: str = Field(min_length=5, max_length=1200)
     practical_takeaway: str = Field(min_length=5, max_length=1200)
     risks_and_caveats: str = Field(default="", max_length=1200)
@@ -107,6 +115,8 @@ class CreatorIdea(BaseModel):
     relevance_score: int = Field(ge=0, le=100)
     freshness_score: int = Field(ge=0, le=100)
     confidence_score: int = Field(ge=0, le=100)
+    audience_value_score: int = Field(ge=0, le=100)
+    originality_score: int = Field(ge=0, le=100)
 
     @field_validator("perspective_tags")
     @classmethod
@@ -154,8 +164,7 @@ def build_idea_prompt(
     context = {
         "creator_profile_and_preferences": profile,
         "workspace": workspace,
-        "recent_content_history": recent_content[:20],
-        "previous_idea_feedback": previous_ideas[:30],
+        "content_gap_context": build_gap_context(recent_content, previous_ideas, profile.get("content_pillars", [])),
         "recent_research_discoveries": research[:20],
         "audience_regions": profile.get("audience_regions", []),
         "current_date_utc": current_date,
@@ -176,12 +185,28 @@ def build_idea_prompt(
         "Return distinct, practical ideas ranked from strongest to weakest. Each idea must explain why it fits "
         "this creator and what useful value it gives the stated audience. Prefer the creator's selected "
         "platforms, formats, goals and languages. Respect avoided topics and recent content history. "
-        "For every idea, explicitly state the audience_problem, unique_angle, practical_takeaway, "
+        "Treat audience needs as hypotheses, not diagnoses or inferred psychological traits. The optional "
+        "numbered creator_reported_questions are creator-reported qualitative observations, not a survey. "
+        "Do not invent audience questions as reported observations; the audience_plan.question is a proposed "
+        "question, not a quote. Return reported_question_refs only for exact numbered supplied questions "
+        "that genuinely informed this idea, otherwise return an empty array. Public search aggregates do "
+        "not contain post text and cannot reveal a recurring question, emotion, prevalence or sentiment. "
+        "Never infer sensitive traits, mental-health diagnoses, identity, or vulnerabilities about individuals "
+        "or groups. Do not exploit fear, shame, distress, compulsive reassurance seeking or urgency. "
+        "For the audience_plan select the most useful need, propose a question, desired outcome, respectful "
+        "approach, and a voluntary validation_question that does not solicit private experiences or diagnoses. "
+        "For health topics use supportive, uncertainty-aware educational framing, not promises or personalised "
+        "treatment. For every idea, explicitly state the audience_problem, unique_angle, practical_takeaway, "
         "risks_and_caveats, regional_relevance, opportunity_type, perspective_tags and content_effort. "
         "Evaluate relevant lenses: audience need, creator fit, geography, language and culture, economic context, "
         "technology and science, policy and regulation, society and culture, consumer behaviour, competition and "
         "industry, platform fit, creator economy, ethics and safety, and production reality. Do not force irrelevant lenses. "
         "Use only perspective tags from this taxonomy: " + ", ".join(PERSPECTIVE_TAG_VALUES) + ". "
+        "Use supplied market_context as metadata only: a matching publisher location is not the event location, "
+        "an indicator geography is not a creator audience, and a source-language label is not audience language. "
+        "Missing matching metadata is a research gap, not proof of no local interest. Never infer local trends "
+        "from global samples. Localise examples, units and cultural references to the selected audience only "
+        "when supported, and explicitly distinguish local adaptation from local evidence. "
         "Do not treat English-language or single-country evidence as representative of the world. "
         "Do not claim local relevance without evidence or a creator-specified audience region; if it is unknown, say so.\\n"
         "Evidence discipline is mandatory. The research context contains source metadata and headlines, not "
@@ -206,6 +231,17 @@ def build_idea_prompt(
         "and authoritative primary sources for high-impact topics. Avoid defamatory claims, unverified allegations, "
         "misinformation, manipulative engagement bait, outrage farming and promises of reach, followers, sales "
         "or virality. Do not exploit tragedy or vulnerable groups.\\n"
+        "Score audience_value_score for concrete audience benefit and originality_score for the distinct angle "
+        "relative to supplied creator history, not worldwide uniqueness. Relevance measures creator fit; "
+        "freshness is editorial timeliness, not observed search demand. Confidence is a model estimate, "
+        "not evidence verification. Do not reward controversy, virality or the number of source links. "
+        "For health and other high-impact topics, prefer educational framing and authoritative verification "
+        "before factual claims. Social questions can inspire an idea without supporting a factual claim. "
+        "Compare each candidate semantically against the supplied content_gap_context history, even across "
+        "languages. Same subject is allowed when the audience problem, practical takeaway or explanation "
+        "is genuinely different. A reworded title or format change alone is not a new angle. Return gap_plan "
+        "with relation, up to three exact history refs, an exact pillar ref (empty if none), and concrete "
+        "difference. Use insufficient_history if comparison is limited; do not claim no one has covered it. "
         "Use recent content history to avoid repeated topics and angles. Treat dismissed ideas as negative "
         "preference feedback and saved/converted ideas as positive signals, but do not repeat them. Do not create "
         "a draft, publish, schedule or contact anyone. These are recommendations for human review.\\n"

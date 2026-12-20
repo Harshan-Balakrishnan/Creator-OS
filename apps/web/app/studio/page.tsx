@@ -67,6 +67,11 @@ type ContentItem = {
   created_at: string;
 };
 type IntelligenceSettings = { workspace_id: string; enabled: boolean; topics: string[]; regions: string[]; languages: ResearchLanguage[]; cadence_minutes: number; autonomy_mode: "manual" | "research"; max_items_per_day: number; next_check_at: string | null; last_checked_at: string | null; last_status: string; };
+type MarketCoverage = {
+  markets: { market: string; publisher_records: number; indicator_records: number; status: string }[];
+  languages: { language: string; records: number }[];
+  note: string;
+};
 type IntelligenceCoverage = {
   total_records: number;
   unknown_geography_records: number;
@@ -85,6 +90,9 @@ type IntelligenceCoverage = {
   country_coverage: { country: string; records: number }[];
   language_coverage: { language: string; records: number }[];
   coverage_note: string;
+  audience_market_coverage?: MarketCoverage;
+  research_scope_coverage?: MarketCoverage;
+  market_coverage_window_days?: number;
 };
 type IntelligenceEvidence = {
   id?: string;
@@ -99,6 +107,15 @@ type IntelligenceEvidence = {
   source_language?: string | null;
   metadata?: Record<string, unknown>;
   indexed_at: string | null;
+};
+type SourceReliability = {
+  consistent_records: number;
+  inconsistent_records: number;
+  news_publisher_domains: number;
+  possible_syndicated_headlines: number;
+  recent_news_leads: number;
+  recent_preprint_leads: number;
+  usable_official_observations: number;
 };
 type IntelligenceItem = {
   id: string;
@@ -115,6 +132,7 @@ type IntelligenceItem = {
   source_families: string[];
   provider_type: string;
   evidence: IntelligenceEvidence[];
+  source_reliability?: SourceReliability;
 };
 type BrandProfile = {
   brand_name: string;
@@ -131,6 +149,28 @@ type BrandProfile = {
   preferred_formats: string[];
   avoid_topics: string[];
 };
+type AudienceAssessment = {
+  need: string;
+  question: string;
+  desired_outcome: string;
+  respectful_approach: string;
+  validation_question: string;
+  basis: string;
+  reported_questions_referenced: number;
+  public_conversation_refs: number;
+  limitations: string;
+};
+type ContentGapAssessment = {
+  relation: string;
+  difference: string;
+  pillar: string | null;
+  history_sample_size: number;
+  matched_history: { ref: string; title: string }[];
+  closest_lexical_title: string | null;
+  originality_cap: number;
+  adjusted_originality: number;
+  limitations: string;
+};
 type CreatorIdea = {
   id: string;
   generation_batch_id: string;
@@ -140,6 +180,8 @@ type CreatorIdea = {
   why_it_fits: string;
   audience_value: string;
   audience_problem: string;
+  audience_assessment?: AudienceAssessment | null;
+  content_gap_assessment?: ContentGapAssessment | null;
   unique_angle: string;
   practical_takeaway: string;
   risks_and_caveats: string;
@@ -159,10 +201,30 @@ type CreatorIdea = {
   freshness_score: number;
   confidence_score: number;
   priority_score: number;
+  opportunity_assessment?: {
+    version: string;
+    components: Record<string, number>;
+    weights: Record<string, number>;
+    source_type_gate: string;
+    claim_verification: string;
+    priority_cap: number | null;
+    source_reliability?: SourceReliability;
+  } | null;
   workflow_state: "suggested" | "saved" | "dismissed" | "converted";
   generated_at: string;
   expires_at: string | null;
 };
+
+function SourceReliabilityNote({ assessment }: { assessment: SourceReliability }) {
+  return (
+    <div className="creator-idea__evidence-note">
+      <strong>Source metadata assessment — claims not verified</strong>
+      <p>{assessment.consistent_records} consistent record(s) · {assessment.inconsistent_records} inconsistent record(s) · {assessment.recent_news_leads} recent news index record(s) · {assessment.recent_preprint_leads} recent preprint(s) · {assessment.usable_official_observations} usable historical indicator(s).</p>
+      <p>{assessment.news_publisher_domains} reported publisher domain(s); independent corroboration not established.</p>
+      {assessment.possible_syndicated_headlines > 0 && <p>Possible syndication: {assessment.possible_syndicated_headlines} matching headline(s) across publisher domains.</p>}
+    </div>
+  );
+}
 
 function parsePreferenceList(value: string, lowercase = false, maxItems = 20): string[] {
   const entries = value.split(/[,\n]/).map((entry) => entry.trim()).filter(Boolean);
@@ -354,6 +416,7 @@ export default function StudioPage() {
   const [loadingCreatorIdeas, setLoadingCreatorIdeas] = useState(false);
   const [generatingCreatorIdeas, setGeneratingCreatorIdeas] = useState(false);
   const [ideaConsent, setIdeaConsent] = useState(false);
+  const [reportedQuestions, setReportedQuestions] = useState("");
   const [ideaMessage, setIdeaMessage] = useState("");
   const [updatingIdeaId, setUpdatingIdeaId] = useState<string | null>(null);
   const [watchSettings, setWatchSettings] = useState<IntelligenceSettings | null>(null);
@@ -540,6 +603,11 @@ export default function StudioPage() {
       setIdeaMessage("Add your niche and target audience to Brand memory first.");
       return;
     }
+    const questions = reportedQuestions.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+    if (questions.length > 5 || questions.some((value) => value.length > 300)) {
+      setIdeaMessage("Enter up to five anonymised audience questions, each at most 300 characters.");
+      return;
+    }
     setGeneratingCreatorIdeas(true);
     setIdeaMessage("");
     try {
@@ -547,7 +615,7 @@ export default function StudioPage() {
         "/ideas/generate",
         {
           method: "POST",
-          body: JSON.stringify({ workspace_id: selectedWorkspace, consent: true, count: 5 }),
+          body: JSON.stringify({ workspace_id: selectedWorkspace, consent: true, count: 5, reported_questions: questions }),
         },
       );
       await loadCreatorIdeas(selectedWorkspace);
@@ -715,6 +783,7 @@ export default function StudioPage() {
   async function selectWorkspace(workspaceId: string) {
     setAiConsent(false);
     setIdeaConsent(false);
+    setReportedQuestions("");
     setIdeaMessage("");
     setCreatorIdeas([]);
     setBrandNiche("");
@@ -1113,10 +1182,14 @@ export default function StudioPage() {
               <p className="brand-memory-intro">
                 You do not need to enter a topic. Creator OS uses your niche, audience, goals, content pillars, platform and language preferences, recent drafts and available research to recommend what to create next.
               </p>
+              <label>Optional: audience questions you have actually received
+                <textarea className="brand-textarea" rows={4} maxLength={1520} disabled={generatingCreatorIdeas} value={reportedQuestions} onChange={(event) => { setReportedQuestions(event.target.value); setIdeaConsent(false); }} placeholder="One anonymised, paraphrased question per line (up to five)." />
+                <span className="field-hint">Do not include names, handles, contact details, personal health information or private messages. Questions are sent with this generation; generated ideas may reflect them. Leave blank to generate profile-based hypotheses.</span>
+              </label>
               <label className="ai-consent">
                 <input type="checkbox" checked={ideaConsent} onChange={(event) => setIdeaConsent(event.target.checked)} />
                 <span>
-                  I agree to send my saved creator profile, preferences, recent content history and available research headlines to OpenAI to generate personalised ideas. Ideas remain private and are never published automatically.
+                  I agree to send my saved creator profile, preferences, recent content history, available research headlines and any optional anonymised audience questions entered above to OpenAI to generate personalised ideas. Ideas remain private and are never published automatically.
                 </span>
               </label>
               <div className="create-card__footer">
@@ -1157,13 +1230,36 @@ export default function StudioPage() {
                       <p>{item.audience_value}</p>
                     </div>
                     <div className="creator-idea__reason">
-                      <strong>Audience problem</strong>
+                      <strong>Proposed audience problem</strong>
                       <p>{item.audience_problem}</p>
                     </div>
+                    {item.audience_assessment && (
+                      <div className="creator-idea__reason">
+                        <strong>Audience need hypothesis · {item.audience_assessment.need.replaceAll("_", " ")}</strong>
+                        <p>{item.audience_assessment.question}</p>
+                        <p><strong>Intended outcome:</strong> {item.audience_assessment.desired_outcome}</p>
+                        <p><strong>Respectful approach:</strong> {item.audience_assessment.respectful_approach}</p>
+                        <p><strong>Optional feedback question:</strong> {item.audience_assessment.validation_question}</p>
+                        <p className="creator-idea__evidence-note">{item.audience_assessment.reported_questions_referenced ? item.audience_assessment.reported_questions_referenced + " creator-reported question(s) referenced" : "Profile-based hypothesis"} · {item.audience_assessment.public_conversation_refs} public conversation reference(s) · Audience demand not measured.</p>
+                        <p className="creator-idea__evidence-note">{item.audience_assessment.limitations}</p>
+                      </div>
+                    )}
                     <div className="creator-idea__reason">
                       <strong>What makes this angle different</strong>
                       <p>{item.unique_angle}</p>
                     </div>
+                    {item.content_gap_assessment && (
+                      <div className="creator-idea__reason">
+                        <strong>Content gap assessment · {item.content_gap_assessment.relation.replaceAll("_", " ")}</strong>
+                        <p>{item.content_gap_assessment.difference}</p>
+                        {item.content_gap_assessment.pillar && <p>Content pillar: {item.content_gap_assessment.pillar}</p>}
+                        <p>Compared with {item.content_gap_assessment.history_sample_size} recent workspace records.</p>
+                        {item.content_gap_assessment.matched_history.map((record) => <p key={record.ref}>Related: {record.title}</p>)}
+                        {item.content_gap_assessment.closest_lexical_title && <p>Closest wording: {item.content_gap_assessment.closest_lexical_title}</p>}
+                        {item.content_gap_assessment.originality_cap < 100 && <p>Originality estimate capped at {item.content_gap_assessment.originality_cap}/100.</p>}
+                        <p className="creator-idea__evidence-note">{item.content_gap_assessment.limitations}</p>
+                      </div>
+                    )}
                     <div className="creator-idea__reason">
                       <strong>Practical takeaway</strong>
                       <p>{item.practical_takeaway}</p>
@@ -1187,9 +1283,20 @@ export default function StudioPage() {
                     <div className="creator-idea__scores">
                       <span>Relevance estimate {item.relevance_score}</span>
                       <span>Freshness estimate {item.freshness_score}</span>
-                      <span>Evidence confidence estimate {item.confidence_score}</span>
+                      {item.opportunity_assessment ? (
+                        <>
+                          <span>Audience value estimate {item.opportunity_assessment.components.audience_value}</span>
+                          <span>Originality against history estimate {item.opportunity_assessment.components.originality}</span>
+                          <span>Timeliness contribution input {item.opportunity_assessment.components.timeliness}</span>
+                          <span>Feasibility estimate {item.opportunity_assessment.components.feasibility}</span>
+                        </>
+                      ) : <span>Legacy model confidence estimate {item.confidence_score}</span>}
                       <span>{item.language.toUpperCase()}</span>
                     </div>
+                    {item.opportunity_assessment?.source_type_gate === "limited" && (
+                      <p className="creator-idea__evidence-note">Priority capped: this time-dependent idea lacks qualifying recent source metadata or a usable historical indicator. Verify before using it as a factual claim.</p>
+                    )}
+                    {item.opportunity_assessment?.source_reliability && <SourceReliabilityNote assessment={item.opportunity_assessment.source_reliability} />}
                     {item.sources.length > 0 && (
                       <div className="creator-idea__sources">
                         <strong>Evidence and discovery references</strong>
@@ -1202,7 +1309,7 @@ export default function StudioPage() {
                       </div>
                     )}
                     <p className="creator-idea__evidence-note">
-                      Scores are editorial estimates, not probabilities or performance guarantees. Research references may be headlines or metadata rather than full-text verification.
+                      Scores are editorial estimates, not probabilities or performance guarantees. Originality is estimated against available creator history, not the entire web. Source types do not verify claims; research references may be headlines or metadata rather than full text.
                     </p>
                     <div className="creator-idea__actions">
                       <span className="saved-idea__status">{item.workflow_state}</span>
@@ -1301,6 +1408,17 @@ export default function StudioPage() {
                         <span key={item.provider_key}>{item.provider_name}: {item.records} · {item.countries_observed} countries · {item.languages_observed} languages</span>
                       ))}
                     </div>
+                    {[{ label: "Creator audience markets", data: watchCoverage.audience_market_coverage }, { label: "Configured research scope", data: watchCoverage.research_scope_coverage }].map(({ label, data }) => data && (
+                      <div key={label} className="research-coverage-columns">
+                        <div><strong>{label} — last {watchCoverage.market_coverage_window_days} days of stored observations</strong>
+                          {data.markets.length ? data.markets.map((market) => <span key={market.market}>{market.market}: {market.status === "global_scope" ? "Unfiltered scope, not global coverage" : `${market.publisher_records} publisher records · ${market.indicator_records} indicator records${market.status === "no_matching_metadata" ? " · No matching metadata" : ""}`}</span>) : <small>No markets configured.</small>}
+                        </div>
+                        <div><strong>Source language labels</strong>
+                          {data.languages.length ? data.languages.map((language) => <span key={language.language}>{language.language}: {language.records} record(s)</span>) : <small>No languages configured.</small>}
+                        </div>
+                        <p className="field-hint">{data.note}</p>
+                      </div>
+                    ))}
                     <p className="field-hint">{watchCoverage.coverage_note}</p>
                   </>
                 ) : <p className="field-hint">Loading observed coverage metadata…</p>}
@@ -1346,7 +1464,7 @@ export default function StudioPage() {
                     <article className="watch-item" key={item.id}>
                       <div className="watch-item__body">
                         <h4>{item.title}</h4>
-                        <p>{item.topic} · {item.provider_name} · {item.source_count} independent news publisher domain(s) · {item.evidence_status === "multi_source" ? "Multiple news domains found" : "No multi-publisher corroboration"}</p>
+                        <p>{item.topic} · {item.provider_name} · {item.source_count} reported news publisher domain(s) · Independent corroboration not established</p>
                         <p className="watch-item__caveat">
                           {[
                             ...(item.source_families.includes("news") ? ["News headlines are discovery leads, not fact verification"] : []),
@@ -1355,6 +1473,7 @@ export default function StudioPage() {
                             ...(item.source_families.includes("official_data") ? ["Official indicator data is historical or periodic; latest year may lag and definitions can vary"] : []),
                           ].join(" · ") || "Source metadata only; independently verify important claims"}
                         </p>
+                        {item.source_reliability && <SourceReliabilityNote assessment={item.source_reliability} />}
                         {item.evidence.slice(0, 4).map((evidence) => (
                           <a key={evidence.url} href={evidence.url} target="_blank" rel="noreferrer">
                             {evidence.provider_name || evidence.domain} · {(evidence.evidence_kind || "source").replaceAll("_", " ")}

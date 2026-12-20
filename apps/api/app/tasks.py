@@ -8,6 +8,7 @@ import redis
 from app.celery_app import celery_app
 from app.config import get_settings
 from app.intelligence_provider import search_arxiv, search_bluesky, search_gdelt, search_worldbank
+from app.regional_intelligence import build_scan_plan
 
 
 @celery_app.task(name="creator_os.healthcheck")
@@ -143,116 +144,55 @@ def scan_workspace_task(self, run_id: str, workspace_id: str, user_id: str) -> d
             remaining = max(0, daily_limit - count)
             if not remaining:
                 raise RuntimeError("daily_limit_reached")
+            sequence = connection.execute(
+                "SELECT count(*) FROM app.intelligence_runs WHERE workspace_id=%s AND id<>%s AND completed_at IS NOT NULL",
+                (workspace_id, run_id),
+            ).fetchone()[0]
             connection.execute("UPDATE app.intelligence_runs SET status='running' WHERE id=%s", (run_id,))
             connection.commit()
 
-        for topic in topics[:5]:
+        checked_topics: set[str] = set()
+        for query in build_scan_plan(topics, regions, languages, sequence=sequence):
             if remaining <= 0:
                 break
-            topics_checked += 1
-
-            # News coverage is queried by selected region and language.
-            for region in regions[:10]:
-                if remaining <= 0:
-                    break
-                for language in languages[:3]:
-                    if remaining <= 0:
-                        break
-                    try:
-                        records = search_gdelt(topic, language, min(5, remaining), region)
-                        providers_succeeded.add("gdelt_doc")
-                    except Exception:
-                        source_failures += 1
-                        continue
-                    for record in records:
-                        if remaining <= 0:
-                            break
-                        articles_seen += 1
-                        inserted, _ = _persist_discovery(
-                            database_url=database_url,
-                            workspace_id=workspace_id,
-                            user_id=user_id,
-                            topic=topic,
-                            record=record,
-                        )
-                        new_items += int(inserted)
-                        remaining -= 1
-                        time.sleep(0.05)
-
-            # Social listening is a bounded public sample. The API does not provide
-            # dependable geographic attribution, so never label it as regional sentiment.
-            for language in languages[:3]:
-                if remaining <= 0:
-                    break
-                try:
-                    records = search_bluesky(topic, language, min(100, remaining))
-                    providers_succeeded.add("bluesky_public")
-                except Exception:
-                    source_failures += 1
-                    continue
-                for record in records:
-                    if remaining <= 0:
-                        break
-                    articles_seen += 1
-                    inserted, sample_size = _persist_discovery(
-                        database_url=database_url,
-                        workspace_id=workspace_id,
-                        user_id=user_id,
-                        topic=topic,
-                        record=record,
-                    )
-                    new_items += int(inserted)
-                    social_samples += sample_size
-                    remaining -= 1
-
-            # Official development indicators add a slower-moving economic,
-            # education, health, digital-access and environmental perspective.
-            if remaining > 0:
-                try:
-                    records = search_worldbank(topic, regions, min(12, remaining))
-                    providers_succeeded.add("worldbank_api")
-                except Exception:
-                    source_failures += 1
-                    records = []
-                for record in records:
-                    if remaining <= 0:
-                        break
-                    articles_seen += 1
-                    inserted, _ = _persist_discovery(
-                        database_url=database_url,
-                        workspace_id=workspace_id,
-                        user_id=user_id,
-                        topic=topic,
-                        record=record,
-                    )
-                    new_items += int(inserted)
-                    official_data_records += 1
-                    remaining -= 1
-
-            # Academic search is global and English-language. Respect arXiv's
-            # conservative request cadence; preprints are not treated as peer reviewed.
-            if "en" in languages and remaining > 0:
-                try:
+            checked_topics.add(query.topic)
+            topics_checked = len(checked_topics)
+            # Small per-query allowance prevents one provider from consuming the scan.
+            allowance = min(3, remaining)
+            try:
+                if query.provider == "gdelt_doc":
+                    records = search_gdelt(query.topic, query.language, allowance, query.region)
+                elif query.provider == "bluesky_public":
+                    records = search_bluesky(query.topic, query.language, 100)
+                elif query.provider == "worldbank_api":
+                    records = search_worldbank(query.topic, regions, allowance)
+                else:
                     _respect_arxiv_global_rate_limit()
-                    records = search_arxiv(topic, min(5, remaining))
-                    providers_succeeded.add("arxiv_api")
-                except Exception:
-                    source_failures += 1
-                    records = []
-                for record in records:
-                    if remaining <= 0:
-                        break
-                    articles_seen += 1
-                    inserted, _ = _persist_discovery(
-                        database_url=database_url,
-                        workspace_id=workspace_id,
-                        user_id=user_id,
-                        topic=topic,
-                        record=record,
-                    )
-                    new_items += int(inserted)
+                    records = search_arxiv(query.topic, allowance)
+                providers_succeeded.add(query.provider)
+            except Exception:
+                source_failures += 1
+                continue
+            for record in records[:allowance]:
+                if remaining <= 0:
+                    break
+                articles_seen += 1
+                inserted, sample_size = _persist_discovery(
+                    database_url=database_url,
+                    workspace_id=workspace_id,
+                    user_id=user_id,
+                    topic=query.topic,
+                    record=record,
+                )
+                new_items += int(inserted)
+                remaining -= 1
+                if query.provider == "bluesky_public":
+                    social_samples += sample_size
+                elif query.provider == "worldbank_api":
+                    official_data_records += 1
+                elif query.provider == "arxiv_api":
                     academic_records += 1
-                    remaining -= 1
+                time.sleep(0.05)
 
         if not providers_succeeded:
             raise RuntimeError("source_unavailable")

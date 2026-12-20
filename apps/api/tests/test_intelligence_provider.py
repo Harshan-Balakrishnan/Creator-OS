@@ -49,6 +49,8 @@ def test_gdelt_results_retain_publisher_country_and_language(monkeypatch) -> Non
     monkeypatch.setattr("app.intelligence_provider._http_json", capture_request)
     search_gdelt("education", "hi", 1, "global")
     assert "sourcelang=Hindi" in captured["url"]
+    search_gdelt("education", "en", 1, "worldwide")
+    assert "sourcecountry" not in captured["url"]
 
     search_gdelt("education", "en", 1, "Sri Lanka")
     assert "sourcecountry%3Asrilanka" in captured["url"]
@@ -200,6 +202,8 @@ def test_world_bank_source_uses_latest_official_values_and_requested_regions(mon
     records = search_worldbank("inflation and cost of living", ["global", "Sri Lanka"], 12)
 
     assert {record["metadata"]["country_or_region_code"] for record in records} == {"WLD", "SAS", "LKA"}
+    assert records[0]["metadata"]["country_or_region_code"] == "LKA"
+    assert search_worldbank("inflation", ["unrecognised local market"], 12) == []
     world = next(record for record in records if record["source_country"] == "World")
     assert world["metadata"]["data_year"] == "2024"
     assert world["metadata"]["value"] == 3.2

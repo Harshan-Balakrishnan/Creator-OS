@@ -10,6 +10,8 @@ from sqlalchemy import text
 from app.auth import AuthenticatedUser, get_current_user, require_authenticated_csrf
 from app.db import engine, set_user_context
 from app.languages import LanguageCode
+from app.regional_intelligence import market_coverage
+from app.source_reliability import assess_evidence
 
 router = APIRouter(prefix="/api/v1/intelligence", tags=["global intelligence"])
 
@@ -219,6 +221,7 @@ async def list_items(
         "provider_name": row["provider_name"], "source_family": row["source_family"],
         "provider_type": row["provider_type"], "source_families": row["source_families"],
         "evidence": row["evidence"] or [],
+        "source_reliability": assess_evidence(row["evidence"] or [], now=datetime.now(UTC)),
     } for row in rows]}
 
 
@@ -283,6 +286,28 @@ async def get_research_coverage(
     """Report observed workspace evidence coverage without implying exhaustive global reach."""
     async with engine.begin() as connection:
         await set_user_context(connection, user.id)
+        await _workspace(connection, workspace_id)
+        profile_result = await connection.execute(
+            text("SELECT audience_regions, preferred_languages FROM app.brand_profiles WHERE workspace_id=:workspace_id"),
+            {"workspace_id": workspace_id},
+        )
+        profile = profile_result.mappings().first()
+        watch_result = await connection.execute(
+            text("SELECT regions, languages FROM app.intelligence_watch_settings WHERE workspace_id=:workspace_id"),
+            {"workspace_id": workspace_id},
+        )
+        watch = watch_result.mappings().first()
+        regional_result = await connection.execute(
+            text("""
+                SELECT provider_key, source_country, source_language, COUNT(*)::int AS records
+                FROM app.intelligence_evidence
+                WHERE workspace_id=:workspace_id
+                  AND last_seen_at >= now() - interval '30 days'
+                GROUP BY provider_key, source_country, source_language
+            """),
+            {"workspace_id": workspace_id},
+        )
+        regional_records = [dict(row) for row in regional_result.mappings().all()]
         provider_result = await connection.execute(
             text("""
                 SELECT p.provider_key, p.display_name, p.source_family,
@@ -360,6 +385,14 @@ async def get_research_coverage(
             {"language": row["language"], "records": row["record_count"]}
             for row in languages
         ],
+        "audience_market_coverage": market_coverage(
+            profile["audience_regions"] if profile else [],
+            profile["preferred_languages"] if profile else [], regional_records,
+        ),
+        "research_scope_coverage": market_coverage(
+            watch["regions"] if watch else [], watch["languages"] if watch else [], regional_records,
+        ),
+        "market_coverage_window_days": 30,
         "coverage_note": (
             "These are observed evidence records in this workspace, not proof of exhaustive worldwide coverage. "
             "Country metadata may be absent or publisher-based; social samples may have unknown geography; "
