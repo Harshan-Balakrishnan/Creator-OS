@@ -16,6 +16,7 @@ from app.db import engine, set_user_context
 from app.idea_provider import IDEA_PROMPT_VERSION, AIIdeaGenerationResult, generate_creator_ideas
 from app.opportunity_scoring import rank_opportunity, repeats_title
 from app.rate_limit import enforce_rate_limit
+from app.regional_intelligence import research_market_context
 
 router = APIRouter(prefix="/api/v1/ideas", tags=["proactive creator ideas"])
 settings = get_settings()
@@ -288,7 +289,9 @@ async def _load_generation_context(connection, workspace_id: UUID) -> tuple[dict
                     "indexed_at": row["indexed_at"].isoformat() if row["indexed_at"] else None,
                 }
             )
-    research = list(research_by_item.values())[:20]
+    research = research_market_context(
+        list(research_by_item.values())[:20], profile["audience_regions"], profile["preferred_languages"],
+    )
     workspace = {
         "id": str(workspace_row["id"]),
         "name": workspace_row["name"],

@@ -67,6 +67,11 @@ type ContentItem = {
   created_at: string;
 };
 type IntelligenceSettings = { workspace_id: string; enabled: boolean; topics: string[]; regions: string[]; languages: ResearchLanguage[]; cadence_minutes: number; autonomy_mode: "manual" | "research"; max_items_per_day: number; next_check_at: string | null; last_checked_at: string | null; last_status: string; };
+type MarketCoverage = {
+  markets: { market: string; publisher_records: number; indicator_records: number; status: string }[];
+  languages: { language: string; records: number }[];
+  note: string;
+};
 type IntelligenceCoverage = {
   total_records: number;
   unknown_geography_records: number;
@@ -85,6 +90,9 @@ type IntelligenceCoverage = {
   country_coverage: { country: string; records: number }[];
   language_coverage: { language: string; records: number }[];
   coverage_note: string;
+  audience_market_coverage?: MarketCoverage;
+  research_scope_coverage?: MarketCoverage;
+  market_coverage_window_days?: number;
 };
 type IntelligenceEvidence = {
   id?: string;
@@ -1342,6 +1350,17 @@ export default function StudioPage() {
                         <span key={item.provider_key}>{item.provider_name}: {item.records} · {item.countries_observed} countries · {item.languages_observed} languages</span>
                       ))}
                     </div>
+                    {[{ label: "Creator audience markets", data: watchCoverage.audience_market_coverage }, { label: "Configured research scope", data: watchCoverage.research_scope_coverage }].map(({ label, data }) => data && (
+                      <div key={label} className="research-coverage-columns">
+                        <div><strong>{label} — last {watchCoverage.market_coverage_window_days} days of stored observations</strong>
+                          {data.markets.length ? data.markets.map((market) => <span key={market.market}>{market.market}: {market.status === "global_scope" ? "Unfiltered scope, not global coverage" : `${market.publisher_records} publisher records · ${market.indicator_records} indicator records${market.status === "no_matching_metadata" ? " · No matching metadata" : ""}`}</span>) : <small>No markets configured.</small>}
+                        </div>
+                        <div><strong>Source language labels</strong>
+                          {data.languages.length ? data.languages.map((language) => <span key={language.language}>{language.language}: {language.records} record(s)</span>) : <small>No languages configured.</small>}
+                        </div>
+                        <p className="field-hint">{data.note}</p>
+                      </div>
+                    ))}
                     <p className="field-hint">{watchCoverage.coverage_note}</p>
                   </>
                 ) : <p className="field-hint">Loading observed coverage metadata…</p>}

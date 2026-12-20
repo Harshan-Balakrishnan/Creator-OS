@@ -428,6 +428,11 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert watch_coverage.status_code == 200
         assert watch_coverage.json()["total_records"] == 0
         assert watch_coverage.json()["country_coverage"] == []
+        assert watch_coverage.json()["market_coverage_window_days"] == 30
+        scope = watch_coverage.json()["research_scope_coverage"]
+        assert scope["markets"][0]["status"] == "global_scope"
+        assert scope["markets"][1]["status"] == "no_matching_metadata"
+        assert len(scope["languages"]) == 6
         assert "not proof of exhaustive worldwide coverage" in watch_coverage.json()["coverage_note"]
 
         logout_response = client.post(

@@ -48,7 +48,7 @@ BROAD_REGION_CONTEXTS = {
 
 def _gdelt_region_query(topic: str, region: str) -> tuple[str, str, str | None]:
     cleaned_region = " ".join(region.casefold().split())
-    if not cleaned_region or cleaned_region == "global":
+    if not cleaned_region or cleaned_region in {"global", "world", "worldwide"}:
         return topic, "global_unfiltered", None
     if cleaned_region in BROAD_REGION_CONTEXTS:
         return f'{topic} "{region.strip()}"', "region_query_context_only", None
@@ -254,14 +254,18 @@ def search_worldbank(topic: str, regions: list[str], limit: int = 12) -> list[di
     if not matches:
         return []
 
-    region_queries = [region.casefold() for region in regions]
-    include_global = any(region in {"global", "world", "worldwide"} for region in region_queries)
+    from app.regional_intelligence import market_key
+
+    region_queries = [market_key(region) for region in regions]
+    include_global = "global" in region_queries
+    current_year = datetime.now(UTC).year
+    date_range = f"{current_year - 6}:{current_year}"
     results = []
     for indicator_id, indicator_name in matches:
         def fetch_page(page: int, current_indicator_id: str = indicator_id) -> tuple[dict, list]:
             params = urlencode({
                 "format": "json",
-                "date": "2020:2026",
+                "date": date_range,
                 "per_page": 1000,
                 "page": page,
             })
@@ -308,23 +312,19 @@ def search_worldbank(topic: str, regions: list[str], limit: int = 12) -> list[di
                 latest_by_country[country_code] = observation
 
         selected = []
+        for region in region_queries:
+            for code, observation in latest_by_country.items():
+                country = observation.get("country") or {}
+                country_name = str(country.get("value") or "")
+                if region == "global":
+                    continue
+                if region in {market_key(code), market_key(country_name)}:
+                    selected.append(observation)
         if include_global:
             selected.extend(
                 observation for code, observation in latest_by_country.items()
                 if code in WORLD_BANK_REGION_CODES
             )
-        for region in region_queries:
-            for code, observation in latest_by_country.items():
-                country = observation.get("country") or {}
-                country_name = str(country.get("value") or "").casefold()
-                if region in {code.casefold(), country_name} or (
-                    len(region) >= 4 and region in country_name
-                ):
-                    selected.append(observation)
-        if not selected:
-            world = latest_by_country.get("WLD")
-            if world:
-                selected.append(world)
 
         seen_codes = set()
         for observation in selected:
@@ -342,7 +342,7 @@ def search_worldbank(topic: str, regions: list[str], limit: int = 12) -> list[di
             title = f"World Bank data: {indicator_name} — {country_name}, {year}: {value}"
             record_url = (
                 f"https://api.worldbank.org/v2/country/{country_code}/indicator/{indicator_id}"
-                f"?format=json&date=2020%3A2026"
+                f"?format=json&{urlencode({'date': date_range})}"
             )
             results.append({
                 "provider_key": "worldbank_api",
