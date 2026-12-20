@@ -153,6 +153,8 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
                         relevance_score=94,
                         freshness_score=62,
                         confidence_score=91,
+                        audience_value_score=88,
+                        originality_score=80,
                     )
                 ]),
                 response_id="resp_test_creator_ideas",
@@ -176,6 +178,11 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert idea_generation.json()["ideas"][0]["target_platform"] == "facebook"
         assert idea_generation.json()["ideas"][0]["language"] == "es"
         assert idea_generation.json()["ideas"][0]["priority_score"] > 0
+        assessment = idea_generation.json()["ideas"][0]["opportunity_assessment"]
+        assert assessment["version"] == "opportunity-v1"
+        assert assessment["evidence_kinds"] == []
+        assert assessment["claim_verification"] == "not_performed"
+        assert assessment["components"]["originality"] == 80
         assert idea_generation.json()["ideas"][0]["source_refs"] == []
         assert idea_generation.json()["ideas"][0]["evidence_status"] == "limited"
         assert idea_generation.json()["ideas"][0]["audience_problem"]
@@ -187,6 +194,7 @@ def test_register_workspace_create_brief_and_logout(monkeypatch: pytest.MonkeyPa
         assert len(idea_list.json()["ideas"]) == 1
         assert idea_list.json()["ideas"][0]["workflow_state"] == "suggested"
         assert idea_list.json()["ideas"][0]["sources"] == []
+        assert idea_list.json()["ideas"][0]["opportunity_assessment"] == assessment
 
         save_idea = client.patch(
             f"/api/v1/ideas/{creator_idea_id}?workspace_id={workspace_id}&state=saved",

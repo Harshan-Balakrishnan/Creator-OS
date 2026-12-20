@@ -159,6 +159,14 @@ type CreatorIdea = {
   freshness_score: number;
   confidence_score: number;
   priority_score: number;
+  opportunity_assessment?: {
+    version: string;
+    components: Record<string, number>;
+    weights: Record<string, number>;
+    source_type_gate: string;
+    claim_verification: string;
+    priority_cap: number | null;
+  } | null;
   workflow_state: "suggested" | "saved" | "dismissed" | "converted";
   generated_at: string;
   expires_at: string | null;
@@ -1187,9 +1195,19 @@ export default function StudioPage() {
                     <div className="creator-idea__scores">
                       <span>Relevance estimate {item.relevance_score}</span>
                       <span>Freshness estimate {item.freshness_score}</span>
-                      <span>Evidence confidence estimate {item.confidence_score}</span>
+                      {item.opportunity_assessment ? (
+                        <>
+                          <span>Audience value estimate {item.opportunity_assessment.components.audience_value}</span>
+                          <span>Originality against history estimate {item.opportunity_assessment.components.originality}</span>
+                          <span>Timeliness contribution input {item.opportunity_assessment.components.timeliness}</span>
+                          <span>Feasibility estimate {item.opportunity_assessment.components.feasibility}</span>
+                        </>
+                      ) : <span>Legacy model confidence estimate {item.confidence_score}</span>}
                       <span>{item.language.toUpperCase()}</span>
                     </div>
+                    {item.opportunity_assessment?.source_type_gate === "limited" && (
+                      <p className="creator-idea__evidence-note">Priority capped: this time-dependent idea lacks the required source type. Verify before using it as a current factual claim.</p>
+                    )}
                     {item.sources.length > 0 && (
                       <div className="creator-idea__sources">
                         <strong>Evidence and discovery references</strong>
@@ -1202,7 +1220,7 @@ export default function StudioPage() {
                       </div>
                     )}
                     <p className="creator-idea__evidence-note">
-                      Scores are editorial estimates, not probabilities or performance guarantees. Research references may be headlines or metadata rather than full-text verification.
+                      Scores are editorial estimates, not probabilities or performance guarantees. Originality is estimated against available creator history, not the entire web. Source types do not verify claims; research references may be headlines or metadata rather than full text.
                     </p>
                     <div className="creator-idea__actions">
                       <span className="saved-idea__status">{item.workflow_state}</span>

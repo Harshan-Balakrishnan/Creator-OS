@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 from app.ai_provider import AIProviderError, extract_output_text
 from app.languages import LANGUAGE_NAMES, SUPPORTED_LANGUAGE_CODES, LanguageCode
 
-IDEA_PROMPT_VERSION = "creator-ideas-v3-global-opportunity"
+IDEA_PROMPT_VERSION = "creator-ideas-v4-opportunity-ranking"
 
 CONTENT_FORMATS = (
     "text_post", "image_post", "carousel", "video", "reel", "story", "article", "other"
@@ -60,6 +60,8 @@ IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
                     "relevance_score": {"type": "integer", "minimum": 0, "maximum": 100},
                     "freshness_score": {"type": "integer", "minimum": 0, "maximum": 100},
                     "confidence_score": {"type": "integer", "minimum": 0, "maximum": 100},
+                    "audience_value_score": {"type": "integer", "minimum": 0, "maximum": 100},
+                    "originality_score": {"type": "integer", "minimum": 0, "maximum": 100},
                 },
                 "required": [
                     "title", "concept", "why_it_fits", "audience_value",
@@ -67,7 +69,7 @@ IDEAS_OUTPUT_SCHEMA: dict[str, Any] = {
                     "risks_and_caveats", "regional_relevance", "opportunity_type",
                     "perspective_tags", "content_effort", "content_format", "target_platform", "language", "hook",
                     "timing_reason", "source_refs", "relevance_score",
-                    "freshness_score", "confidence_score",
+                    "freshness_score", "confidence_score", "audience_value_score", "originality_score",
                 ],
                 "additionalProperties": False,
             },
@@ -107,6 +109,8 @@ class CreatorIdea(BaseModel):
     relevance_score: int = Field(ge=0, le=100)
     freshness_score: int = Field(ge=0, le=100)
     confidence_score: int = Field(ge=0, le=100)
+    audience_value_score: int = Field(ge=0, le=100)
+    originality_score: int = Field(ge=0, le=100)
 
     @field_validator("perspective_tags")
     @classmethod
@@ -206,6 +210,12 @@ def build_idea_prompt(
         "and authoritative primary sources for high-impact topics. Avoid defamatory claims, unverified allegations, "
         "misinformation, manipulative engagement bait, outrage farming and promises of reach, followers, sales "
         "or virality. Do not exploit tragedy or vulnerable groups.\\n"
+        "Score audience_value_score for concrete audience benefit and originality_score for the distinct angle "
+        "relative to supplied creator history, not worldwide uniqueness. Relevance measures creator fit; "
+        "freshness is editorial timeliness, not observed search demand. Confidence is a model estimate, "
+        "not evidence verification. Do not reward controversy, virality or the number of source links. "
+        "For health and other high-impact topics, prefer educational framing and authoritative verification "
+        "before factual claims. Social questions can inspire an idea without supporting a factual claim. "
         "Use recent content history to avoid repeated topics and angles. Treat dismissed ideas as negative "
         "preference feedback and saved/converted ideas as positive signals, but do not repeat them. Do not create "
         "a draft, publish, schedule or contact anyone. These are recommendations for human review.\\n"

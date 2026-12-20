@@ -14,6 +14,7 @@ from app.auth import AuthenticatedUser, get_current_user, require_authenticated_
 from app.config import get_settings
 from app.db import engine, set_user_context
 from app.idea_provider import IDEA_PROMPT_VERSION, AIIdeaGenerationResult, generate_creator_ideas
+from app.opportunity_scoring import rank_opportunity, repeats_title
 from app.rate_limit import enforce_rate_limit
 
 router = APIRouter(prefix="/api/v1/ideas", tags=["proactive creator ideas"])
@@ -89,6 +90,7 @@ def _idea_payload(row) -> dict:
         "freshness_score": row["freshness_score"],
         "confidence_score": row["confidence_score"],
         "priority_score": row["priority_score"],
+        "opportunity_assessment": (row["metadata"] or {}).get("opportunity_assessment"),
         "workflow_state": row["workflow_state"],
         "generated_at": row["generated_at"].isoformat(),
         "expires_at": row["expires_at"].isoformat() if row["expires_at"] else None,
@@ -438,10 +440,17 @@ async def generate_personalised_ideas(
     valid_source_ids = set(evidence_by_id)
     seen_titles: set[str] = set()
     previous_titles = {_normalise(item["title"]) for item in previous_ideas}
+    history_titles = [item["title"] for item in previous_ideas] + [
+        item.get("title") or item.get("topic") or "" for item in recent_content
+    ]
     usable_ideas = []
     for idea in generated.ideas.ideas:
         normalised_title = _normalise(idea.title)
-        if normalised_title in seen_titles or normalised_title in previous_titles:
+        if (
+            normalised_title in seen_titles
+            or normalised_title in previous_titles
+            or repeats_title(idea.title, history_titles)
+        ):
             continue
         if (
             idea.target_platform not in allowed_platforms
@@ -450,16 +459,22 @@ async def generate_personalised_ideas(
         ):
             continue
         seen_titles.add(normalised_title)
+        history_titles.append(idea.title)
         source_refs = [ref for ref in idea.source_refs if ref in valid_source_ids][:8]
         referenced_evidence = [evidence_by_id[ref] for ref in source_refs]
         evidence_status, family_counts = _summarise_evidence(
             referenced_evidence, idea.opportunity_type
         )
-        priority_score = round(
-            idea.relevance_score * 0.55
-            + idea.freshness_score * 0.20
-            + idea.confidence_score * 0.25
+        assessment = rank_opportunity(
+            relevance=idea.relevance_score,
+            audience_value=idea.audience_value_score,
+            originality=idea.originality_score,
+            freshness=idea.freshness_score,
+            effort=idea.content_effort,
+            opportunity_type=idea.opportunity_type,
+            evidence=referenced_evidence,
         )
+        priority_score = assessment["priority"]
         usable_ideas.append(
             {
                 "idea": idea,
@@ -467,6 +482,7 @@ async def generate_personalised_ideas(
                 "source_family_counts": family_counts,
                 "evidence_status": evidence_status,
                 "priority_score": priority_score,
+                "opportunity_assessment": assessment,
             }
         )
     if not usable_ideas:
@@ -488,6 +504,7 @@ async def generate_personalised_ideas(
             idea = entry["idea"]
             idea_id = uuid4()
             metadata = {
+                "opportunity_assessment": entry["opportunity_assessment"],
                 "generation": {
                     "provider": "openai",
                     "model": generated.model,
@@ -585,6 +602,7 @@ async def generate_personalised_ideas(
                     "freshness_score": idea.freshness_score,
                     "confidence_score": idea.confidence_score,
                     "priority_score": entry["priority_score"],
+                    "opportunity_assessment": entry["opportunity_assessment"],
                     "workflow_state": "suggested",
                 }
             )

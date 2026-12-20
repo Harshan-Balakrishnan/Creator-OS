@@ -36,6 +36,8 @@ def _idea_payload() -> dict:
         "relevance_score": 94,
         "freshness_score": 62,
         "confidence_score": 91,
+        "audience_value_score": 88,
+        "originality_score": 80,
     }
 
 
